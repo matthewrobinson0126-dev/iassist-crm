@@ -1,9 +1,9 @@
 // Insurance tab: every damage report (DR-0001…) and every insurance job still waiting for one.
-import * as repo from '../repo.js?v=20261203192405';
-import { statusLabel } from '../repo.js?v=20261203192405';
-import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261203192405';
-import { startInsuranceJob } from './bookin.js?v=20261203192405';
-import { go } from '../app.js?v=20261203192405';
+import * as repo from '../repo.js?v=20261203192943';
+import { statusLabel } from '../repo.js?v=20261203192943';
+import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261203192943';
+import { startInsuranceJob } from './bookin.js?v=20261203192943';
+import { go } from '../app.js?v=20261203192943';
 
 let q = '', show = 'all';
 
