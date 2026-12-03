@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261203192943';
-import { STATUSES, statusLabel } from '../repo.js?v=20261203192943';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261203192943';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261203192943';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261203192943';
-import { startWarrantyJob } from './bookin.js?v=20261203192943';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261203192943';
-import { openWhatsApp } from '../messages.js?v=20261203192943';
-import { go } from '../app.js?v=20261203192943';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261203192943';
+import * as repo from '../repo.js?v=20261203193215';
+import { STATUSES, statusLabel } from '../repo.js?v=20261203193215';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261203193215';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261203193215';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261203193215';
+import { startWarrantyJob } from './bookin.js?v=20261203193215';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261203193215';
+import { openWhatsApp } from '../messages.js?v=20261203193215';
+import { go } from '../app.js?v=20261203193215';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261203193215';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };

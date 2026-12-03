@@ -1,8 +1,8 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261203192943';
-import { $, $$, esc, initials, toast, modal, confirmBox } from '../ui.js?v=20261203192943';
-import { go } from '../app.js?v=20261203192943';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261203192943';
+import * as repo from '../repo.js?v=20261203193215';
+import { $, $$, esc, initials, toast, modal, confirmBox } from '../ui.js?v=20261203193215';
+import { go } from '../app.js?v=20261203193215';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261203193215';
 
 export async function renderSettings(view) {
   if (!repo.auth.isOwner()) { view.innerHTML = '<div class="card empty"><h2>Only the owner can open Settings</h2></div>'; return; }
@@ -133,16 +133,23 @@ function staffModal(person, view) {
   const paint = () => m.el.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === role));
   m.el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { role = b.dataset.r; paint(); });
   paint();
-  m.el.querySelector('#sm-save').onclick = async () => {
+  const saveBtn = m.el.querySelector('#sm-save');
+  saveBtn.onclick = async () => {
+    if (saveBtn.disabled) return;   // a double tap must not create the same person twice
     const name = m.el.querySelector('#sm-name').value, pin = m.el.querySelector('#sm-pin').value;
     const commissionPct = Number(m.el.querySelector('#sm-comm').value) || 0;
+    saveBtn.disabled = true;
     try {
-      if (isNew) await repo.createStaff({ name, role, pin, commissionPct });
+      if (isNew) {
+        const clash = (await repo.listStaff()).find(s => s.active !== false && s.name.trim().toLowerCase() === name.trim().toLowerCase());
+        if (clash) throw new Error(`There is already a staff member called ${clash.name}. Use a different name (e.g. add a surname).`);
+        await repo.createStaff({ name, role, pin, commissionPct });
+      }
       else await repo.updateStaff(person.id, { name, role, pin, commissionPct, active: m.el.querySelector('#sm-active').checked });
       m.close();
       toast(isNew ? `${name} added` : 'Saved');
       // Your own role may have changed: rebuild the shell via the router.
       if (!isNew && person.id === repo.auth.user.id) go('settings'); else renderSettings(view);
-    } catch (ex) { const err = m.el.querySelector('#sm-err'); err.textContent = ex.message; err.hidden = false; }
+    } catch (ex) { const err = m.el.querySelector('#sm-err'); err.textContent = ex.message; err.hidden = false; saveBtn.disabled = false; }
   };
 }
