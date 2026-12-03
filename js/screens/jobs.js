@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261203193215';
-import { STATUSES, statusLabel } from '../repo.js?v=20261203193215';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261203193215';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261203193215';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261203193215';
-import { startWarrantyJob } from './bookin.js?v=20261203193215';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261203193215';
-import { openWhatsApp } from '../messages.js?v=20261203193215';
-import { go } from '../app.js?v=20261203193215';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261203193215';
+import * as repo from '../repo.js?v=20261203193831';
+import { STATUSES, statusLabel } from '../repo.js?v=20261203193831';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261203193831';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261203193831';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261203193831';
+import { startWarrantyJob } from './bookin.js?v=20261203193831';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261203193831';
+import { openWhatsApp } from '../messages.js?v=20261203193831';
+import { go } from '../app.js?v=20261203193831';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261203193831';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -220,7 +220,8 @@ export async function renderJob(view, id) {
           <div class="row"><button class="btn small" id="j-report-print">Print / PDF</button><button class="btn small" id="j-report-email">Email to customer</button><button class="btn small ghost" id="j-report-edit">Edit</button></div>
         </div>` : ''}
         <div class="card"><div class="row"><h2 style="margin:0">Money</h2><span class="spacer"></span>
-          ${!collected ? '<button class="btn small" id="j-quote">Change quote</button>' : ''}</div>
+          ${!collected && job.jobType !== 'warranty' ? '<button class="btn small primary" id="j-quote-cust">Quote customer</button>' : ''}
+          ${!collected ? '<button class="btn small" id="j-quote">Change price</button>' : ''}</div>
           <dl class="kv num" style="margin-top:12px">
             <dt>Quote</dt><dd>${job.jobType === 'warranty' ? 'No charge (warranty)' : job.quote === null ? 'After assessment' : money(job.quote)}${job.quoteNote ? ` <span class="muted">· ${esc(job.quoteNote)}</span>` : ''}</dd>
             <dt>Paid so far</dt><dd>${money(m$.paid)}</dd>
@@ -374,8 +375,36 @@ export async function renderJob(view, id) {
     toast('Photo added');
     reload();
   };
+  // "Quote customer": type what it costs (e.g. screen R5 500), then send it for the customer to accept online.
+  $('#j-quote-cust', view)?.addEventListener('click', () => {
+    const lines = job.lines || [];
+    const what = `${(job.faults || [])[0] ? `${job.faults[0]} repair` : 'Repair'} – ${job.model}`;
+    const m = modal(`<h2>Quote ${esc(job.customerName)}</h2>
+      ${lines.length ? `<p class="muted" style="margin:0">Already on this job: ${lines.map(l => `${esc(l.name)} ${money(l.qty * l.price)}`).join(', ')} (total ${money(repo.linesTotal(lines))}). Add another item below, or leave it empty to quote these.</p>` : ''}
+      <label class="field">What you’re quoting<input type="text" id="qc-what" value="${lines.length ? '' : esc(what)}" placeholder="e.g. Screen replacement – ${esc(job.model)}"></label>
+      <label class="field">Price (R)<input type="number" id="qc-price" inputmode="decimal" min="0" placeholder="e.g. 5500"></label>
+      <p class="muted" style="margin:0">Next you’ll see the quote. Tap <b>Send quote</b> there to email it, or WhatsApp the link. The customer taps Accept or Decline.</p>
+      <p class="error-msg" id="qc-err" hidden></p>
+      <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="qc-go">Create quote</button></div>`);
+    const btn = m.el.querySelector('#qc-go');
+    btn.onclick = async () => {
+      const err = t => { const e = m.el.querySelector('#qc-err'); e.textContent = t; e.hidden = !t; };
+      const name = m.el.querySelector('#qc-what').value.trim(), price = Number(m.el.querySelector('#qc-price').value);
+      if (name && !(price > 0)) return err('Enter the price.');
+      if (!name && price > 0) return err('Say what the price is for.');
+      if (!name && !lines.length) return err('Enter what you’re quoting and the price.');
+      btn.disabled = true;
+      try {
+        if (name) job = await repo.setLines(job, [...lines, { name, qty: 1, price }], `Added 1 × ${name} @ R${price}`);
+        const q = await repo.quoteFromJob(job);
+        m.close();
+        go('quote-' + q.id);
+      } catch (ex) { err(ex.message); btn.disabled = false; }
+    };
+    setTimeout(() => m.el.querySelector(lines.length ? '#qc-what' : '#qc-price').focus(), 50);
+  });
   $('#j-quote', view)?.addEventListener('click', () => {
-    const m = modal(`<h2>Change quote</h2>
+    const m = modal(`<h2>Change price</h2>
       <label class="field">New price (R) <span class="hint">leave empty for “after assessment”</span>
         <input type="number" id="m-q" inputmode="decimal" min="0" value="${job.quote ?? ''}"></label>
       <label class="field">Reason / what it covers<input type="text" id="m-qn" value="${esc(job.quoteNote || '')}"></label>
