@@ -8,7 +8,9 @@ const WATCH_FAULTS = ['Screen', 'Glass only', 'Battery', 'Back glass', 'Digital 
   'Speaker / mic', 'Water damage', 'Band', 'Software'];
 const MAC_FAULTS = ['Screen', 'Battery', 'Keyboard', 'Trackpad', 'Charging / USB-C', 'Liquid damage', 'No power',
   'Slow / software', 'Logic board', 'Fan / overheating', 'Storage'];
-const DESKTOP_FAULTS = ['No power', 'Screen', 'Slow / software', 'Storage / upgrade', 'Fan / overheating',
+const LAPTOP_FAULTS = ['Screen', 'Battery', 'Keyboard', 'Trackpad', 'Charging port / DC jack', 'Hinge / housing', 'Liquid damage',
+  'No power', 'Slow / Windows problems', 'Virus / malware', 'Fan / overheating', 'Storage / SSD upgrade', 'RAM upgrade', 'Wi-Fi', 'Data recovery'];
+const DESKTOP_FAULTS =['No power', 'Screen', 'Slow / software', 'Storage / upgrade', 'Fan / overheating',
   'Ports', 'Logic board', 'Wi-Fi / Bluetooth'];
 const CONSOLE_FAULTS = ['HDMI port', 'No power', 'Overheating', 'Disc drive', 'Storage / HDD', 'Controller drift',
   'Blue light / no picture', 'Software', 'Fan noise'];
@@ -40,6 +42,14 @@ export const DEVICE_TYPES = [
     'MacBook Air 13" (M2)', 'MacBook Air 15" (M2)', 'MacBook Air (M1)',
     'MacBook Pro 14" (M4/M5)', 'MacBook Pro 16" (M4)', 'MacBook Pro 14" (M1–M3)', 'MacBook Pro 16" (M1–M3)',
     'MacBook Pro 13" (M1/M2)', 'MacBook Pro (Intel)', 'MacBook Air (Intel)'] },
+  { id: 'laptop', label: 'Laptop (Windows)', faults: LAPTOP_FAULTS, passcode: true, models: [
+    'Dell Inspiron', 'Dell Latitude', 'Dell Vostro', 'Dell XPS', 'Dell G-series / Alienware',
+    'HP Pavilion', 'HP ProBook', 'HP EliteBook', 'HP Envy', 'HP Spectre', 'HP Victus / Omen', 'HP 14/15 (budget)',
+    'Lenovo IdeaPad', 'Lenovo ThinkPad', 'Lenovo ThinkBook', 'Lenovo Yoga', 'Lenovo Legion / LOQ', 'Lenovo V-series',
+    'Asus VivoBook', 'Asus ZenBook', 'Asus ROG', 'Asus TUF', 'Asus ExpertBook',
+    'Acer Aspire', 'Acer Swift', 'Acer Nitro', 'Acer Predator', 'Acer TravelMate',
+    'Microsoft Surface Laptop', 'Microsoft Surface Pro', 'Microsoft Surface Book',
+    'Samsung Galaxy Book', 'Huawei MateBook', 'MSI', 'Mecer', 'Chromebook'] },
   { id: 'imac', label: 'iMac', faults: DESKTOP_FAULTS, passcode: true, models: [
     'iMac 24" (M4)', 'iMac 24" (M3)', 'iMac 24" (M1)', 'iMac 27" (Intel)', 'iMac 21.5" (Intel)'] },
   { id: 'macmini', label: 'Mac mini', faults: DESKTOP_FAULTS, passcode: true, models: [

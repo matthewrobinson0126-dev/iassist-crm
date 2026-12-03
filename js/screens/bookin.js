@@ -1,10 +1,10 @@
 // Book a device in, step by step. The draft survives switching screens until it is booked or cleared.
-import * as repo from '../repo.js?v=20261124205401';
-import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261124205401';
-import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261124205401';
-import { printJobCard, printLabel } from '../print.js?v=20261124205401';
-import { openWhatsApp } from '../messages.js?v=20261124205401';
-import { go } from '../app.js?v=20261124205401';
+import * as repo from '../repo.js?v=20261203192405';
+import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261203192405';
+import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261203192405';
+import { printJobCard, printLabel } from '../print.js?v=20261203192405';
+import { openWhatsApp } from '../messages.js?v=20261203192405';
+import { go } from '../app.js?v=20261203192405';
 
 const STEPS = ['Customer', 'Device', 'Fault', 'Condition', 'Quote', 'Sign'];
 let draft = null;
@@ -438,7 +438,7 @@ const STEP_VIEWS = [
             <option value="__other" ${other ? 'selected' : ''}>Other (type it in)</option></select></label>
           <label class="field" id="d-model-other" ${other ? '' : 'hidden'}>Model name<span class="hint">not in the list</span><input type="text" id="d-model" placeholder="e.g. ${esc(type.models[0])}" autocomplete="off" value="${esc(other ? draft.model : '')}"></label>
           <label class="field">Colour <span class="hint">optional</span><input type="text" id="d-colour" data-bind="colour" autocomplete="off"></label>
-          <label class="field">IMEI / serial number<span class="hint">Settings → General → About, or on the box</span><input type="text" id="d-serial" data-bind="serial" autocomplete="off" autocapitalize="characters"></label>
+          <label class="field">${draft.deviceType === 'laptop' ? 'Serial number' : 'IMEI / serial number'}<span class="hint">${draft.deviceType === 'laptop' ? 'On the sticker under the laptop, or in the battery bay' : 'Settings → General → About, or on the box'}</span><input type="text" id="d-serial" data-bind="serial" autocomplete="off" autocapitalize="characters"></label>
           <div class="field">Does it power on?
             <div class="seg">${['Yes', 'No', 'Sometimes'].map(v => `<button type="button" data-seg="powersOn" data-value="${v}">${v}</button>`).join('')}</div></div>
         </div>
