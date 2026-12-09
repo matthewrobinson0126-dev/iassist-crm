@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209212817';
-import { uid, now } from './ui.js?v=20261209212817';
+import { db, remote } from './db.js?v=20261209213415';
+import { uid, now } from './ui.js?v=20261209213415';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -1000,7 +1000,7 @@ export async function saveReport(job, report, { addFee = true } = {}) {
   const settings = await getSettings();
   let reportNo = job.reportNo;
   if (!reportNo) reportNo = remote ? await remote.rpc('next_report_no', {}) : await nextNo('nextReportNo', 'DR-');
-  const rec = { ...report, assessedAt: report.assessedAt || now(), technician: report.technician || me.name };
+  const rec = { ...report, draft: false, assessedAt: report.assessedAt || now(), technician: report.technician || me.name };
   let next = await saveJob(job, { report: rec, reportNo });
   const fee = Number(settings.reportFee) || 0;
   const hasFee = (next.lines || []).some(l => /damage report/i.test(l.name));
@@ -1008,6 +1008,14 @@ export async function saveReport(job, report, { addFee = true } = {}) {
     next = await setLines(next, [...(next.lines || []), { name: `Insurance damage report ${reportNo}`, qty: 1, price: fee }], `Added damage report fee R${fee}`);
   }
   await logEvent(job, 'report', `Damage report ${reportNo} ${job.reportNo ? 'updated' : 'created'}: ${rec.result === 'ber' ? 'beyond economical repair' : 'repairable'}`);
+  return next;
+}
+// Half-finished damage report: saved on the job so it can be finished later. No report number, no fee, nothing sent.
+export async function saveReportDraft(job, report) {
+  requireUser();
+  if (job.reportNo) throw new Error('This report is already saved. Use Save & check PDF.');
+  const next = await saveJob(job, { report: { ...report, draft: true, draftAt: now(), technician: report.technician || me.name } });
+  await logEvent(job, 'report', 'Damage report draft saved');
   return next;
 }
 // The finished damage report PDF (same file the customer gets by email). Cloud only.

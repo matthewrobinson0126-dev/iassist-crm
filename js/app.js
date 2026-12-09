@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261209212817';
-import { db } from './db.js?v=20261209212817';
-import { $, esc, initials, toast } from './ui.js?v=20261209212817';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261209212817';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261209212817';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261209212817';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261209212817';
-import { renderSettings } from './screens/settings.js?v=20261209212817';
-import { renderMoney } from './screens/money.js?v=20261209212817';
-import { renderTasks } from './screens/tasks.js?v=20261209212817';
-import { renderReports } from './screens/reports.js?v=20261209212817';
-import { renderStock } from './screens/stock.js?v=20261209212817';
-import { renderSell } from './screens/sell.js?v=20261209212817';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261209212817';
-import { renderCollect } from './screens/collect.js?v=20261209212817';
-import { renderOverdue } from './screens/overdue.js?v=20261209212817';
-import { renderInsurance } from './screens/insurance.js?v=20261209212817';
-import { renderFinished } from './screens/finished.js?v=20261209212817';
-import { openSearch } from './screens/search.js?v=20261209212817';
-import { reportError } from './errors.js?v=20261209212817';
+import * as repo from './repo.js?v=20261209213415';
+import { db } from './db.js?v=20261209213415';
+import { $, esc, initials, toast } from './ui.js?v=20261209213415';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261209213415';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261209213415';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261209213415';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261209213415';
+import { renderSettings } from './screens/settings.js?v=20261209213415';
+import { renderMoney } from './screens/money.js?v=20261209213415';
+import { renderTasks } from './screens/tasks.js?v=20261209213415';
+import { renderReports } from './screens/reports.js?v=20261209213415';
+import { renderStock } from './screens/stock.js?v=20261209213415';
+import { renderSell } from './screens/sell.js?v=20261209213415';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261209213415';
+import { renderCollect } from './screens/collect.js?v=20261209213415';
+import { renderOverdue } from './screens/overdue.js?v=20261209213415';
+import { renderInsurance } from './screens/insurance.js?v=20261209213415';
+import { renderFinished } from './screens/finished.js?v=20261209213415';
+import { openSearch } from './screens/search.js?v=20261209213415';
+import { reportError } from './errors.js?v=20261209213415';
 
 const routes = {
   bookin: renderBookIn,

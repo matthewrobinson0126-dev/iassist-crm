@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209212817';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209212817';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209212817';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209212817';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209212817';
-import { startWarrantyJob } from './bookin.js?v=20261209212817';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209212817';
-import { openWhatsApp } from '../messages.js?v=20261209212817';
-import { go } from '../app.js?v=20261209212817';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209212817';
+import * as repo from '../repo.js?v=20261209213415';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209213415';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209213415';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209213415';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209213415';
+import { startWarrantyJob } from './bookin.js?v=20261209213415';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209213415';
+import { openWhatsApp } from '../messages.js?v=20261209213415';
+import { go } from '../app.js?v=20261209213415';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209213415';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -144,7 +144,7 @@ export async function renderJob(view, id) {
       <span class="muted">in for ${ageText(job.createdAt)}</span>
       <span class="spacer"></span>
       <button class="btn" id="j-wa">WhatsApp</button>
-      <button class="btn ${job.jobType === 'insurance' && !job.reportNo ? 'primary' : ''}" id="j-report">${job.reportNo ? `Report ${esc(job.reportNo)}` : 'Damage report'}</button>
+      <button class="btn ${job.jobType === 'insurance' && !job.reportNo ? 'primary' : ''}" id="j-report">${job.reportNo ? `Report ${esc(job.reportNo)}` : job.report?.draft ? 'Finish damage report (draft)' : 'Damage report'}</button>
       <button class="btn" id="j-label">Print label</button>
       <button class="btn" id="j-print">Print job card</button>
       ${job.status === 'ready' || (job.status === 'collected' && (job.outcome || 'repaired') === 'repaired') ? '<button class="btn" id="j-cert">Certificate of completion</button>' : ''}
@@ -700,7 +700,8 @@ async function reportModal(job, photos, after) {
     ${job.reportNo ? '' : `<label class="check"><input type="checkbox" id="r-fee" checked> Add the report fee to the job: <b>${money(s.reportFee ?? 450)}</b></label>`}
     <p class="muted" style="margin:0">${photos.length} photo${photos.length === 1 ? '' : 's'} on this job will be included on the printed report.</p>
     <p class="error-msg" id="r-err" hidden></p>
-    <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="r-ok">Save &amp; check PDF</button></div>`, { wide: true });
+    ${job.report?.draft && !job.reportNo ? `<p class="muted" style="margin:0">Draft saved ${fmtDateTime(job.report.draftAt)}. Finish it and tap <b>Save &amp; check PDF</b>.</p>` : ''}
+    <div class="modal-actions"><button class="btn" data-close>Cancel</button>${job.reportNo ? '' : '<button class="btn" id="r-draft-save">Save draft</button>'}<button class="btn primary" id="r-ok">Save &amp; check PDF</button></div>`, { wide: true });
   const paint = () => {
     m.el.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === sel.cause));
     m.el.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', sel.findings.includes(b.dataset.f)));
@@ -730,6 +731,15 @@ async function reportModal(job, photos, after) {
   });
   m.el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sel.result = b.dataset.r; paint(); });
   paint();
+  m.el.querySelector('#r-draft-save')?.addEventListener('click', async () => {
+    const v = q => m.el.querySelector(q)?.value ?? '';
+    const err = m.el.querySelector('#r-err');
+    try {
+      const text = { s1: v('#r-s1').trim(), s2: v('#r-s2').trim(), s3: v('#r-s3').trim(), s5: v('#r-s5').trim() };
+      await repo.saveReportDraft(job, { ...r, ...current(), text });
+      m.close(); toast('Draft saved. Come back any time to finish it.'); after();
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  });
   m.el.querySelector('#r-ok').onclick = async () => {
     const v = q => m.el.querySelector(q)?.value ?? '';
     const err = m.el.querySelector('#r-err');
