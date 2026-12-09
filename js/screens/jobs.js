@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209223225';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261209223225';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209223225';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209223225';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209223225';
-import { startWarrantyJob } from './bookin.js?v=20261209223225';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209223225';
-import { openWhatsApp } from '../messages.js?v=20261209223225';
-import { go } from '../app.js?v=20261209223225';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209223225';
+import * as repo from '../repo.js?v=20261209224427';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261209224427';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209224427';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209224427';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209224427';
+import { startWarrantyJob } from './bookin.js?v=20261209224427';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209224427';
+import { openWhatsApp } from '../messages.js?v=20261209224427';
+import { go } from '../app.js?v=20261209224427';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209224427';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -576,13 +576,18 @@ export async function handBack(job, after) {
   const balance = job.quote === null && job.jobType !== 'warranty' ? '' : m$.due;
   let method = '';
   const quotes = await repo.quotesForJob(job.id);
+  // Insurance (damage report) jobs: the damage report fee (R450). Normal repairs: the assessment fee (R200).
+  const ins = job.jobType === 'insurance';
+  const reportLinesTotal = repo.linesTotal((job.lines || []).filter(l => /damage report/i.test(l.name || '')));
+  const feeAmt = ins ? (reportLinesTotal || Number(s.reportFee ?? 450)) : Number(s.assessmentFee || 200);
+  const feeName = ins ? 'damage report fee' : 'assessment fee';
   let outcome = job.status === 'ready' ? 'repaired' : job.status === 'unfixed' ? 'unrepairable'
     : quotes.some(q => q.status === 'declined') && !quotes.some(q => q.status === 'accepted') ? 'declined' : 'repaired';
   const m = modal(`
     <h2>Hand back ${esc(job.jobNo)}</h2>
     <div class="field">What happened?<div class="seg" id="h-out">${repo.HANDBACK_OUTCOMES.map(o => `<button type="button" data-o="${o.id}">${esc(o.label)}</button>`).join('')}</div></div>
     <label class="field">Note <span class="hint">optional</span><input type="text" id="h-note" placeholder="e.g. Board damage, no parts available"></label>
-    <label class="check" id="h-fee-row" hidden><input type="checkbox" id="h-fee"> Charge the assessment fee: <b>${money(s.assessmentFee || 200)}</b></label>
+    <label class="check" id="h-fee-row" hidden><input type="checkbox" id="h-fee"> Charge the ${feeName}: <b>${money(feeAmt)}</b></label>
     ${!['ready', 'unfixed'].includes(job.status) ? `<p class="error-msg" style="margin:0">This job is still “${esc(statusLabel(job.status))}”. Only hand it back if the customer is collecting anyway.</p>` : ''}
     <dl class="kv num"><dt>Quote</dt><dd>${job.quote === null ? 'Not set' : money(job.quote)}</dd>
       <dt>Paid so far</dt><dd>${money(m$.paid)}</dd><dt>Still to pay</dt><dd><b>${balance === '' ? '—' : money(balance)}</b></dd></dl>
@@ -600,7 +605,6 @@ export async function handBack(job, after) {
     <p class="error-msg" id="h-err" hidden></p>
     <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary big" id="h-ok">Confirm hand back</button></div>`, { wide: true });
   const pad = signaturePad(m.el.querySelector('#h-sig'));
-  const feeAmt = Number(s.assessmentFee || 200);
   const feeBox = m.el.querySelector('#h-fee');
   const paidSoFar = m$.paid;
   const setAmount = () => { m.el.querySelector('#h-amt').value = outcome !== 'repaired'

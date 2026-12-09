@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209223225';
-import { uid, now } from './ui.js?v=20261209223225';
+import { db, remote } from './db.js?v=20261209224427';
+import { uid, now } from './ui.js?v=20261209224427';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -519,7 +519,13 @@ export async function handBack(job, { method, amount, warrantyMonths, signature,
   }
   // Declined / couldn't be repaired: the assessment fee becomes the job's only charge.
   const fee = outcome !== 'repaired' ? num(assessmentFee) : null;
-  if (fee > 0) {
+  if (fee > 0 && job.jobType === 'insurance') {
+    // Insurance: keep the damage report fee line(s) already on the job (R450); drop any repair lines. Add one if missing.
+    const kept = (job.lines || []).filter(l => /damage report/i.test(l.name || ''));
+    const lines = kept.length ? kept : [{ name: `Insurance damage report${job.reportNo ? ` ${job.reportNo}` : ''}`, qty: 1, price: fee }];
+    job = await saveJob(job, { lines, quote: linesTotal(lines) });
+    await logEvent(job, 'lines', `Damage report fee R${linesTotal(lines)} charged (${outcomeLabel(outcome)})`);
+  } else if (fee > 0) {
     const lines = [{ name: 'Assessment fee', qty: 1, price: fee }];
     job = await saveJob(job, { lines, quote: fee });
     await logEvent(job, 'lines', `Assessment fee R${fee} charged (${outcomeLabel(outcome)})`);
