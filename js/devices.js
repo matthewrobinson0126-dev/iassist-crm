@@ -156,10 +156,9 @@ export function draftReport(job, r) {
   const found = (r.findings || []).map(f => f.toLowerCase());
   const dtype = damageTypeText(r);
   const s1 = `The ${dev} was presented for assessment following ${causeText}.${r.statement ? ` The owner reports: "${r.statement}".` : ''}`
-    + (dtype ? `\n\nType of damage: ${dtype}.` : '')
-    + (found.length ? `\n\nUpon inspection, the following was observed: ${found.join(', ')}.` : '');
+    + (dtype ? `\n\nType of damage: ${dtype}.` : '');
   const tested = r.testedParts || [];
-  const s2 = [r.notes || '',
+  const s2 = [found.length ? `Upon inspection, the following was observed: ${found.join(', ')}.` : '', r.notes || '',
     tested.length ? `As part of the diagnostic process, the following components were replaced for testing and fault isolation:\n${tested.map(t => `* ${t}`).join('\n')}` : '',
     tested.length && r.result === 'ber' ? 'Despite replacing these components, the fault remained.' : ''].filter(Boolean).join('\n\n');
   const money = n => 'R' + Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
