@@ -1,9 +1,9 @@
 // Insurance tab: every damage report (DR-0001…) and every insurance job still waiting for one.
-import * as repo from '../repo.js?v=20261203193831';
-import { statusLabel } from '../repo.js?v=20261203193831';
-import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261203193831';
-import { startInsuranceJob } from './bookin.js?v=20261203193831';
-import { go } from '../app.js?v=20261203193831';
+import * as repo from '../repo.js?v=20261209210057';
+import { statusLabel } from '../repo.js?v=20261209210057';
+import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209210057';
+import { startInsuranceJob } from './bookin.js?v=20261209210057';
+import { go } from '../app.js?v=20261209210057';
 
 let q = '', show = 'all';
 
@@ -12,7 +12,7 @@ export async function renderInsurance(view) {
   const todo = jobs.filter(j => !j.reportNo), done = jobs.filter(j => j.reportNo)
     .sort((a, b) => (b.report?.assessedAt || '').localeCompare(a.report?.assessedAt || ''));
   view.innerHTML = `
-    <div class="page-head"><h1>Insurance</h1><span class="spacer"></span>
+    <div class="page-head"><h1>Damage reports</h1><span class="spacer"></span>
       <input type="search" id="ins-q" placeholder="Search DR no, job no, name, device, IMEI" style="max-width:380px" autocomplete="off">
       <button class="btn primary" id="ins-new">+ New insurance job</button></div>
     <p class="muted" style="margin:-6px 0 14px">Damage reports for insurance claims. Book the device in as an insurance job, check it, then open the job and tap <b>Damage report</b>.</p>

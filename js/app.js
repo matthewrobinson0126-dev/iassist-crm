@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261203193831';
-import { db } from './db.js?v=20261203193831';
-import { $, esc, initials, toast } from './ui.js?v=20261203193831';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261203193831';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261203193831';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261203193831';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261203193831';
-import { renderSettings } from './screens/settings.js?v=20261203193831';
-import { renderMoney } from './screens/money.js?v=20261203193831';
-import { renderTasks } from './screens/tasks.js?v=20261203193831';
-import { renderReports } from './screens/reports.js?v=20261203193831';
-import { renderStock } from './screens/stock.js?v=20261203193831';
-import { renderSell } from './screens/sell.js?v=20261203193831';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261203193831';
-import { renderCollect } from './screens/collect.js?v=20261203193831';
-import { renderOverdue } from './screens/overdue.js?v=20261203193831';
-import { renderInsurance } from './screens/insurance.js?v=20261203193831';
-import { renderFinished } from './screens/finished.js?v=20261203193831';
-import { openSearch } from './screens/search.js?v=20261203193831';
-import { reportError } from './errors.js?v=20261203193831';
+import * as repo from './repo.js?v=20261209210057';
+import { db } from './db.js?v=20261209210057';
+import { $, esc, initials, toast } from './ui.js?v=20261209210057';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261209210057';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261209210057';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261209210057';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261209210057';
+import { renderSettings } from './screens/settings.js?v=20261209210057';
+import { renderMoney } from './screens/money.js?v=20261209210057';
+import { renderTasks } from './screens/tasks.js?v=20261209210057';
+import { renderReports } from './screens/reports.js?v=20261209210057';
+import { renderStock } from './screens/stock.js?v=20261209210057';
+import { renderSell } from './screens/sell.js?v=20261209210057';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261209210057';
+import { renderCollect } from './screens/collect.js?v=20261209210057';
+import { renderOverdue } from './screens/overdue.js?v=20261209210057';
+import { renderInsurance } from './screens/insurance.js?v=20261209210057';
+import { renderFinished } from './screens/finished.js?v=20261209210057';
+import { openSearch } from './screens/search.js?v=20261209210057';
+import { reportError } from './errors.js?v=20261209210057';
 
 const routes = {
   bookin: renderBookIn,
@@ -56,7 +56,7 @@ function shell() {
       <div class="brand"><img src="icons/icon.svg" alt=""><span>iAssist Book-In</span></div>
       <nav class="nav" aria-label="Main">
         <a href="#bookin" data-nav="bookin" class="book">+ Book in</a>
-        <a href="#insurance" class="book book-ins" id="nav-ins-new">+ Insurance</a>
+        <a href="#insurance" class="book book-ins" id="nav-ins-new">+ Damage report</a>
         <a href="#" class="book book-search" id="nav-search">Search job</a>
         <a href="#sell" data-nav="sell">Sell</a>
         <a href="#jobs" data-nav="jobs">Jobs</a>
@@ -64,7 +64,7 @@ function shell() {
         <a href="#overdue" data-nav="overdue">Overdue</a>
         <a href="#finished" data-nav="finished">Finished</a>
         <a href="#quotes" data-nav="quotes">Quotes</a>
-        <a href="#insurance" data-nav="insurance">Insurance</a>
+        <a href="#insurance" data-nav="insurance">Damage reports</a>
         <a href="#customers" data-nav="customers">Customers</a>
         <a href="#tasks" data-nav="tasks">Tasks</a>
         <a href="#money" data-nav="money">Money</a>

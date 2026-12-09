@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261203193831';
-import { STATUSES, statusLabel } from '../repo.js?v=20261203193831';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261203193831';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261203193831';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261203193831';
-import { startWarrantyJob } from './bookin.js?v=20261203193831';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261203193831';
-import { openWhatsApp } from '../messages.js?v=20261203193831';
-import { go } from '../app.js?v=20261203193831';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261203193831';
+import * as repo from '../repo.js?v=20261209210057';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209210057';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209210057';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209210057';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209210057';
+import { startWarrantyJob } from './bookin.js?v=20261209210057';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209210057';
+import { openWhatsApp } from '../messages.js?v=20261209210057';
+import { go } from '../app.js?v=20261209210057';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209210057';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -217,7 +217,13 @@ export async function renderJob(view, id) {
           <dl class="kv"><dt>Cause</dt><dd>${esc(job.report?.cause || '—')}</dd><dt>Found</dt><dd>${esc((job.report?.findings || []).join(', ') || '—')}</dd>
             <dt>${job.report?.result === 'ber' ? 'Replacement' : 'Repair cost'}</dt><dd class="num">${money(job.report?.result === 'ber' ? job.report?.replacementValue : job.report?.repairCost)}</dd>
             <dt>Assessed</dt><dd>${fmtDate(job.report?.assessedAt)} by ${esc(job.report?.technician || '')}</dd></dl>
-          <div class="row"><button class="btn small" id="j-report-print">Print / PDF</button><button class="btn small" id="j-report-email">Email to customer</button><button class="btn small ghost" id="j-report-edit">Edit</button></div>
+          <div class="row">${job.report?.result === 'ber'
+            ? '<button class="btn small primary" id="j-report-email">Email BER report to client</button>'
+            : '<button class="btn small primary" id="j-report-price">Send price to client</button><button class="btn small" id="j-report-email">Email report</button>'}
+            <button class="btn small" id="j-report-print">Check PDF</button><button class="btn small ghost" id="j-report-edit">Edit</button></div>
+          <p class="muted" style="margin:0">${job.report?.result === 'ber'
+            ? 'Tap <b>Check PDF</b> to see the report, then email it: the client is told it is beyond economical repair, with your reason, and gets the PDF for their insurer.'
+            : 'Tap <b>Check PDF</b> to see the report, then <b>Send price to client</b>: they get the repair price to accept or decline online.'}</p>
         </div>` : ''}
         <div class="card"><div class="row"><h2 style="margin:0">Money</h2><span class="spacer"></span>
           ${!collected && job.jobType !== 'warranty' ? '<button class="btn small primary" id="j-quote-cust">Quote customer</button>' : ''}
@@ -337,18 +343,14 @@ export async function renderJob(view, id) {
   $('#j-label', view).onclick = () => printLabel(job);
   $('#j-report', view).onclick = () => reportModal(job, photos, reload);
   $('#j-report-edit', view)?.addEventListener('click', () => reportModal(job, photos, reload));
-  $('#j-report-print', view)?.addEventListener('click', async () => {
-    if (!repo.auth.cloud) return printReport(job, photos);           // demo mode: simple printout
-    const win = window.open('', '_blank');                              // open now so the iPad doesn't block it
-    toast('Making the PDF…');
-    try {
-      const r = await repo.reportPdf(job);
-      const bytes = Uint8Array.from(atob(r.pdf), ch => ch.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      if (win) win.location.href = url; else location.href = url;
-    } catch (ex) { win?.close(); toast(ex.message, 'error'); }
-  });
+  $('#j-report-print', view)?.addEventListener('click', () => checkReportPdf(job, photos));
+  $('#j-report-price', view)?.addEventListener('click', () => quoteCustomer({
+    what: `Repair – ${job.model}`, price: job.report?.repairCost ?? '' }));
   $('#j-report-email', view)?.addEventListener('click', async () => {
+    const ber = job.report?.result === 'ber';
+    if (!(await confirmBox(ber
+      ? `Email ${job.customerName} that their ${job.model} is beyond economical repair, with your reason and the PDF report?`
+      : `Email the damage report PDF to ${job.customerName}?`, { ok: 'Send email' }))) return;
     const r = await repo.emailReport(job);
     toast(r.sent ? `Report emailed to ${r.to}` : `Not emailed: ${r.skipped || r.error}`, r.sent ? '' : 'error');
     if (r.sent) reload();
@@ -376,13 +378,14 @@ export async function renderJob(view, id) {
     reload();
   };
   // "Quote customer": type what it costs (e.g. screen R5 500), then send it for the customer to accept online.
-  $('#j-quote-cust', view)?.addEventListener('click', () => {
+  $('#j-quote-cust', view)?.addEventListener('click', () => quoteCustomer());
+  function quoteCustomer(pre = {}) {
     const lines = job.lines || [];
     const what = `${(job.faults || [])[0] ? `${job.faults[0]} repair` : 'Repair'} – ${job.model}`;
     const m = modal(`<h2>Quote ${esc(job.customerName)}</h2>
       ${lines.length ? `<p class="muted" style="margin:0">Already on this job: ${lines.map(l => `${esc(l.name)} ${money(l.qty * l.price)}`).join(', ')} (total ${money(repo.linesTotal(lines))}). Add another item below, or leave it empty to quote these.</p>` : ''}
-      <label class="field">What you’re quoting<input type="text" id="qc-what" value="${lines.length ? '' : esc(what)}" placeholder="e.g. Screen replacement – ${esc(job.model)}"></label>
-      <label class="field">Price (R)<input type="number" id="qc-price" inputmode="decimal" min="0" placeholder="e.g. 5500"></label>
+      <label class="field">What you’re quoting<input type="text" id="qc-what" value="${esc(pre.what ?? (lines.length ? '' : what))}" placeholder="e.g. Screen replacement – ${esc(job.model)}"></label>
+      <label class="field">Price (R)<input type="number" id="qc-price" inputmode="decimal" min="0" value="${esc(pre.price ?? '')}" placeholder="e.g. 5500"></label>
       <p class="muted" style="margin:0">Next you’ll see the quote. Tap <b>Send quote</b> there to email it, or WhatsApp the link. The customer taps Accept or Decline.</p>
       <p class="error-msg" id="qc-err" hidden></p>
       <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="qc-go">Create quote</button></div>`);
@@ -401,8 +404,8 @@ export async function renderJob(view, id) {
         go('quote-' + q.id);
       } catch (ex) { err(ex.message); btn.disabled = false; }
     };
-    setTimeout(() => m.el.querySelector(lines.length ? '#qc-what' : '#qc-price').focus(), 50);
-  });
+    setTimeout(() => m.el.querySelector(lines.length && !pre.what ? '#qc-what' : '#qc-price').focus(), 50);
+  }
   $('#j-quote', view)?.addEventListener('click', () => {
     const m = modal(`<h2>Change price</h2>
       <label class="field">New price (R) <span class="hint">leave empty for “after assessment”</span>
@@ -696,7 +699,7 @@ async function reportModal(job, photos, after) {
     ${job.reportNo ? '' : `<label class="check"><input type="checkbox" id="r-fee" checked> Add the report fee to the job: <b>${money(s.reportFee ?? 450)}</b></label>`}
     <p class="muted" style="margin:0">${photos.length} photo${photos.length === 1 ? '' : 's'} on this job will be included on the printed report.</p>
     <p class="error-msg" id="r-err" hidden></p>
-    <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="r-ok">Save report</button></div>`, { wide: true });
+    <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="r-ok">Save &amp; check PDF</button></div>`, { wide: true });
   const paint = () => {
     m.el.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === sel.cause));
     m.el.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', sel.findings.includes(b.dataset.f)));
@@ -733,8 +736,25 @@ async function reportModal(job, photos, after) {
       const cur = current();
       const auto = draftReport(job, cur);
       const text = { s1: v('#r-s1').trim() || auto.s1, s2: v('#r-s2').trim() || auto.s2, s3: v('#r-s3').trim() || auto.s3, s5: v('#r-s5').trim() || auto.s5 };
-      await repo.saveReport(job, { ...r, ...cur, text }, { addFee: !job.reportNo && m.el.querySelector('#r-fee')?.checked });
+      const win = repo.auth.cloud ? window.open('', '_blank') : null;   // open now so the iPad doesn't block it
+      let saved;
+      try { saved = await repo.saveReport(job, { ...r, ...cur, text }, { addFee: !job.reportNo && m.el.querySelector('#r-fee')?.checked }); }
+      catch (ex) { win?.close(); throw ex; }
       m.close(); toast('Report saved'); after();
+      checkReportPdf(saved, photos, win);
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   };
+}
+
+// Show the finished damage report PDF so it can be checked before it is sent.
+async function checkReportPdf(job, photos, win) {
+  if (!repo.auth.cloud) return printReport(job, photos);           // demo mode: simple printout
+  win = win || window.open('', '_blank');                           // open now so the iPad doesn't block it
+  toast('Making the PDF…');
+  try {
+    const r = await repo.reportPdf(job);
+    const bytes = Uint8Array.from(atob(r.pdf), ch => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    if (win) win.location.href = url; else location.href = url;
+  } catch (ex) { win?.close(); toast(ex.message, 'error'); }
 }
