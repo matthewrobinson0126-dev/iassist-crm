@@ -1,7 +1,7 @@
 // Printable job card (AirPrint from the iPad's share/print dialog).
-import * as repo from './repo.js?v=20261209213415';
-import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209213415';
-import { deviceType, collectionLabel } from './devices.js?v=20261209213415';
+import * as repo from './repo.js?v=20261209214648';
+import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209214648';
+import { deviceType, collectionLabel } from './devices.js?v=20261209214648';
 
 // QR code as inline SVG (qrcode-generator library). Empty string if the library didn't load.
 export function qrSvg(text, cell = 3) {
@@ -273,6 +273,8 @@ export async function printReport(job, photos = []) {
       </div>
       <h3>Cause of damage (as reported by the owner)</h3>
       <div>${esc(r.cause || 'Not stated')}${r.statement ? `: ${esc(r.statement)}` : ''}</div>
+      <h3>Type of damage</h3>
+      <div>${esc(r.damageType === 'Other' ? (r.damageTypeOther || 'Other') : (r.damageType || '—'))}</div>
       <h3>Findings</h3>
       <div>${esc((r.findings || []).join(', ') || '—')}</div>
       ${r.notes ? `<div style="margin-top:4px;white-space:pre-line">${esc(r.notes)}</div>` : ''}

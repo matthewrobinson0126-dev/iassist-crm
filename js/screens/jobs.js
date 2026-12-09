@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209213415';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209213415';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209213415';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209213415';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209213415';
-import { startWarrantyJob } from './bookin.js?v=20261209213415';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209213415';
-import { openWhatsApp } from '../messages.js?v=20261209213415';
-import { go } from '../app.js?v=20261209213415';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209213415';
+import * as repo from '../repo.js?v=20261209214648';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209214648';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209214648';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209214648';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209214648';
+import { startWarrantyJob } from './bookin.js?v=20261209214648';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209214648';
+import { openWhatsApp } from '../messages.js?v=20261209214648';
+import { go } from '../app.js?v=20261209214648';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209214648';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -214,7 +214,7 @@ export async function renderJob(view, id) {
       <div class="stack">
         ${job.reportNo ? `<div class="card stack"><div class="row"><h2 style="margin:0">Damage report ${esc(job.reportNo)}</h2><span class="spacer"></span>
           <span class="tag ${job.report?.result === 'ber' ? 'hot' : ''}">${job.report?.result === 'ber' ? 'Beyond economical repair' : 'Repairable'}</span></div>
-          <dl class="kv"><dt>Cause</dt><dd>${esc(job.report?.cause || '—')}</dd><dt>Found</dt><dd>${esc((job.report?.findings || []).join(', ') || '—')}</dd>
+          <dl class="kv"><dt>Cause</dt><dd>${esc(job.report?.cause || '—')}</dd><dt>Type of damage</dt><dd>${esc(damageTypeText(job.report) || '—')}</dd><dt>Found</dt><dd>${esc((job.report?.findings || []).join(', ') || '—')}</dd>
             <dt>${job.report?.result === 'ber' ? 'Replacement' : 'Repair cost'}</dt><dd class="num">${money(job.report?.result === 'ber' ? job.report?.replacementValue : job.report?.repairCost)}</dd>
             <dt>Assessed</dt><dd>${fmtDate(job.report?.assessedAt)} by ${esc(job.report?.technician || '')}</dd></dl>
           <div class="row">${job.report?.result === 'ber'
@@ -671,7 +671,7 @@ export function closeJobModal(job, after) {
 async function reportModal(job, photos, after) {
   const s = await repo.getSettings();
   const r = job.report || {};
-  const sel = { cause: r.cause || '', findings: [...(r.findings || [])], result: r.result || '', tested: [...(r.testedParts || [])] };
+  const sel = { cause: r.cause || '', findings: [...(r.findings || [])], result: r.result || '', tested: [...(r.testedParts || [])], dtype: r.damageType || '' };
   const tx = r.text || {};
   const repairDefault = r.repairCost ?? (job.lines?.length ? repo.linesTotal(job.lines.filter(l => !/damage report/i.test(l.name))) : job.quote ?? '');
   const m = modal(`
@@ -679,7 +679,12 @@ async function reportModal(job, photos, after) {
     <p class="muted" style="margin:0">For the customer’s insurance claim. ${esc(job.model)}${job.serial ? ` · IMEI/serial ${esc(job.serial)}` : ' · add the IMEI/serial on the job first, insurers need it'}.</p>
     <div class="field">What happened (as the customer told us)<div class="chips" id="r-cause">${REPORT_CAUSES.map(c => `<button type="button" class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
     <label class="field">Customer’s statement <span class="hint">optional</span><input type="text" id="r-stmt" value="${esc(r.statement || job.faultNotes || '')}" placeholder="e.g. Phone fell from a table onto tiles on 18 Nov"></label>
-    <div class="field">What we found<div class="chips" id="r-find">${REPORT_FINDINGS.map(f => `<button type="button" class="chip" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
+    <label class="field">Type of damage<select id="r-type"><option value="">Choose…</option>${DAMAGE_TYPES.map(t => `<option ${t === sel.dtype ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    <label class="field" id="r-type-other-row">Type of damage (your own words)<input type="text" id="r-type-other" value="${esc(r.damageTypeOther || '')}" placeholder="e.g. Damage from a faulty charger"></label>
+    <div class="field">What we found <span class="hint">pick as many as apply</span>
+      <select id="r-find-add"><option value="">Add a finding…</option>${REPORT_FINDING_GROUPS.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(f => `<option>${esc(f)}</option>`).join('')}</optgroup>`).join('')}<option value="__other">Other (type it)…</option></select>
+      <div class="row" id="r-find-other-row" hidden style="margin-top:8px"><input type="text" id="r-find-other" placeholder="Type the finding" style="flex:1"><button type="button" class="btn" id="r-find-other-add">Add</button></div>
+      <div class="chips" id="r-find" style="margin-top:10px"></div></div>
     <label class="field">Technician’s notes<textarea id="r-notes" rows="3" placeholder="e.g. The device is stuck in a boot loop and does not complete start-up">${esc(r.notes || '')}</textarea></label>
     <div class="field">Parts swapped in for testing <span class="hint">optional</span><div class="chips" id="r-tested">${REPORT_TESTED.map(t => `<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
     <div class="field">Result<div class="seg" id="r-res"><button type="button" data-r="repairable">Repairable</button><button type="button" data-r="ber">Beyond economical repair</button></div></div>
@@ -704,7 +709,11 @@ async function reportModal(job, photos, after) {
     <div class="modal-actions"><button class="btn" data-close>Cancel</button>${job.reportNo ? '' : '<button class="btn" id="r-draft-save">Save draft</button>'}<button class="btn primary" id="r-ok">Save &amp; check PDF</button></div>`, { wide: true });
   const paint = () => {
     m.el.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === sel.cause));
-    m.el.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', sel.findings.includes(b.dataset.f)));
+    const fl = m.el.querySelector('#r-find');
+    fl.innerHTML = sel.findings.length ? sel.findings.map((f, i) => `<button type="button" class="chip on" data-fi="${i}" title="Tap to remove">${esc(f)} ✕</button>`).join('')
+      : '<span class="muted">Nothing added yet.</span>';
+    fl.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { sel.findings.splice(Number(b.dataset.fi), 1); paint(); });
+    m.el.querySelector('#r-type-other-row').hidden = sel.dtype !== 'Other';
     m.el.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === sel.result));
     m.el.querySelector('#r-ber-row').hidden = sel.result !== 'ber';
     m.el.querySelector('#r-repl-item-row').hidden = sel.result !== 'ber';
@@ -717,7 +726,8 @@ async function reportModal(job, photos, after) {
     const v = q => m.el.querySelector(q)?.value ?? '';
     return { cause: sel.cause, statement: v('#r-stmt').trim(), findings: sel.findings, notes: v('#r-notes').trim(), testedParts: sel.tested,
       result: sel.result, repairCost: v('#r-cost') === '' ? null : Number(v('#r-cost')), replacementValue: v('#r-repl') === '' ? null : Number(v('#r-repl')),
-      replacementItem: sel.result === 'ber' ? v('#r-item').trim() : '', berReason: sel.result === 'ber' ? v('#r-ber').trim() : '' };
+      replacementItem: sel.result === 'ber' ? v('#r-item').trim() : '', berReason: sel.result === 'ber' ? v('#r-ber').trim() : '',
+      damageType: sel.dtype, damageTypeOther: sel.dtype === 'Other' ? v('#r-type-other').trim() : '' };
   };
   m.el.querySelector('#r-draft').onclick = () => {
     const filled = ['#r-s1', '#r-s2', '#r-s3', '#r-s5'].some(q => m.el.querySelector(q).value.trim());
@@ -726,9 +736,16 @@ async function reportModal(job, photos, after) {
     m.el.querySelector('#r-s1').value = d.s1; m.el.querySelector('#r-s2').value = d.s2; m.el.querySelector('#r-s3').value = d.s3; m.el.querySelector('#r-s5').value = d.s5;
   };
   m.el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sel.cause = b.dataset.c; paint(); });
-  m.el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
-    const i = sel.findings.indexOf(b.dataset.f); if (i >= 0) sel.findings.splice(i, 1); else sel.findings.push(b.dataset.f); paint();
-  });
+  const addFinding = f => { f = String(f || '').trim(); if (f && !sel.findings.includes(f)) sel.findings.push(f); paint(); };
+  m.el.querySelector('#r-find-add').onchange = e => {
+    const v = e.target.value; e.target.value = '';
+    if (v === '__other') { m.el.querySelector('#r-find-other-row').hidden = false; m.el.querySelector('#r-find-other').focus(); return; }
+    addFinding(v);
+  };
+  m.el.querySelector('#r-find-other-add').onclick = () => {
+    const inp = m.el.querySelector('#r-find-other'); addFinding(inp.value); inp.value = ''; m.el.querySelector('#r-find-other-row').hidden = true;
+  };
+  m.el.querySelector('#r-type').onchange = e => { sel.dtype = e.target.value; paint(); };
   m.el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sel.result = b.dataset.r; paint(); });
   paint();
   m.el.querySelector('#r-draft-save')?.addEventListener('click', async () => {
@@ -745,6 +762,8 @@ async function reportModal(job, photos, after) {
     const err = m.el.querySelector('#r-err');
     try {
       const cur = current();
+      if (!cur.damageType) throw new Error('Choose the type of damage.');
+      if (cur.damageType === 'Other' && !cur.damageTypeOther) throw new Error('Type the kind of damage in the box under "Type of damage".');
       const auto = draftReport(job, cur);
       const text = { s1: v('#r-s1').trim() || auto.s1, s2: v('#r-s2').trim() || auto.s2, s3: v('#r-s3').trim() || auto.s3, s5: v('#r-s5').trim() || auto.s5 };
       const win = repo.auth.cloud ? window.open('', '_blank') : null;   // open now so the iPad doesn't block it

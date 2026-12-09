@@ -130,9 +130,18 @@ export const contactPrefLabel = id => CONTACT_PREFS.find(p => p.id === id)?.labe
 // Insurance / damage reports.
 export const REPORT_CAUSES = ['Dropped', 'Liquid damage', 'Lightning / power surge', 'Accident (sat on, bent, crushed)',
   'Theft / attempted theft', 'Fire / heat', 'Unknown', 'Other'];
-export const REPORT_FINDINGS = ['Cracked screen', 'Display not working', 'Touch not working', 'Cracked back glass', 'Bent frame / housing',
-  'Liquid indicators triggered', 'Corrosion on the board', 'Board damage', 'Won’t power on', 'Won’t charge', 'Camera damaged',
-  'Face ID / Touch ID not working', 'Speaker / microphone damaged', 'Battery swollen', 'Buttons damaged'];
+// "What we found" dropdown, in groups. Anything else: pick "Other" and type it.
+export const REPORT_FINDING_GROUPS = [
+  ['Motherboard & power', ['Motherboard (logic board) damage', 'Lightning / power surge damage', 'Short circuit on the motherboard',
+    'Corrosion on the motherboard', 'Liquid indicators triggered', 'Won’t power on', 'Won’t charge', 'Boot loop / won’t start up', 'Overheating']],
+  ['Screen & body', ['Cracked screen', 'Display not working', 'Touch not working', 'Cracked back glass', 'Bent frame / housing', 'Buttons damaged']],
+  ['Parts', ['Battery swollen', 'Battery not holding charge', 'Charging port damaged', 'Camera damaged', 'Face ID / Touch ID not working',
+    'Speaker / microphone damaged', 'No signal / network fault', 'Wi-Fi / Bluetooth not working']],
+];
+export const REPORT_FINDINGS = REPORT_FINDING_GROUPS.flatMap(g => g[1]);
+// Type of damage (one choice). "Other" lets you type your own.
+export const DAMAGE_TYPES = ['Physical damage', 'Lightning damage', 'Wear and tear', 'Component failure', 'Other'];
+export const damageTypeText = r => r?.damageType === 'Other' ? (r.damageTypeOther || 'Other') : (r?.damageType || '');
 export const REPORT_TESTED = ['Battery', 'Display assembly', 'Complete housing / frame', 'Charging port', 'Camera', 'Speaker / microphone',
   'Face ID / Touch ID module', 'Logic board'];
 
@@ -145,7 +154,9 @@ export function draftReport(job, r) {
     : cause.startsWith('accident') ? 'accidental damage (sat on, bent or crushed)' : cause.startsWith('theft') ? 'damage during a theft or attempted theft'
     : cause.startsWith('fire') ? 'fire or heat damage' : 'damage';
   const found = (r.findings || []).map(f => f.toLowerCase());
+  const dtype = damageTypeText(r);
   const s1 = `The ${dev} was presented for assessment following ${causeText}.${r.statement ? ` The owner reports: "${r.statement}".` : ''}`
+    + (dtype ? `\n\nType of damage: ${dtype}.` : '')
     + (found.length ? `\n\nUpon inspection, the following was observed: ${found.join(', ')}.` : '');
   const tested = r.testedParts || [];
   const s2 = [r.notes || '',

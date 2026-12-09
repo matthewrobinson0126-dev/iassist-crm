@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209213415';
-import { uid, now } from './ui.js?v=20261209213415';
+import { db, remote } from './db.js?v=20261209214648';
+import { uid, now } from './ui.js?v=20261209214648';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
