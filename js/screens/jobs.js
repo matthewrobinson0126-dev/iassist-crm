@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209221807';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209221807';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209221807';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209221807';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209221807';
-import { startWarrantyJob } from './bookin.js?v=20261209221807';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209221807';
-import { openWhatsApp } from '../messages.js?v=20261209221807';
-import { go } from '../app.js?v=20261209221807';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209221807';
+import * as repo from '../repo.js?v=20261209221950';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209221950';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209221950';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209221950';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209221950';
+import { startWarrantyJob } from './bookin.js?v=20261209221950';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209221950';
+import { openWhatsApp } from '../messages.js?v=20261209221950';
+import { go } from '../app.js?v=20261209221950';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209221950';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -144,7 +144,7 @@ export async function renderJob(view, id) {
       <span class="muted">in for ${ageText(job.createdAt)}</span>
       <span class="spacer"></span>
       <button class="btn" id="j-wa">WhatsApp</button>
-      <button class="btn ${job.jobType === 'insurance' && !job.reportNo ? 'primary' : ''}" id="j-report">${job.reportNo ? `Report ${esc(job.reportNo)}` : job.report?.draft ? 'Finish damage report (draft)' : 'Damage report'}</button>
+      ${job.jobType === 'insurance' || job.reportNo || job.report ? `<button class="btn ${job.jobType === 'insurance' && !job.reportNo ? 'primary' : ''}" id="j-report">${job.reportNo ? `Report ${esc(job.reportNo)}` : job.report?.draft ? 'Finish damage report (draft)' : 'Damage report'}</button>` : ''}
       <button class="btn" id="j-label">Print label</button>
       <button class="btn" id="j-print">Print job card</button>
       ${job.status === 'ready' || (job.status === 'collected' && (job.outcome || 'repaired') === 'repaired') ? '<button class="btn" id="j-cert">Certificate of completion</button>' : ''}
@@ -341,7 +341,7 @@ export async function renderJob(view, id) {
   $('#j-wa', view).onclick = () => openWhatsApp(job);
   $('#j-print', view).onclick = () => printJobCard(job);
   $('#j-label', view).onclick = () => printLabel(job);
-  $('#j-report', view).onclick = () => reportModal(job, photos, reload);
+  $('#j-report', view)?.addEventListener('click', () => reportModal(job, photos, reload));
   $('#j-report-edit', view)?.addEventListener('click', () => reportModal(job, photos, reload));
   if (sessionStorage.getItem('openReportFor') === job.id) { sessionStorage.removeItem('openReportFor'); reportModal(job, photos, reload); }
   $('#j-report-print', view)?.addEventListener('click', () => checkReportPdf(job, photos));

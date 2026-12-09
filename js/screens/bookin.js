@@ -1,10 +1,10 @@
 // Book a device in, step by step. The draft survives switching screens until it is booked or cleared.
-import * as repo from '../repo.js?v=20261209221807';
-import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261209221807';
-import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261209221807';
-import { printJobCard, printLabel } from '../print.js?v=20261209221807';
-import { openWhatsApp } from '../messages.js?v=20261209221807';
-import { go } from '../app.js?v=20261209221807';
+import * as repo from '../repo.js?v=20261209221950';
+import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261209221950';
+import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261209221950';
+import { printJobCard, printLabel } from '../print.js?v=20261209221950';
+import { openWhatsApp } from '../messages.js?v=20261209221950';
+import { go } from '../app.js?v=20261209221950';
 
 const STEPS = ['Customer', 'Device', 'Fault', 'Condition', 'Quote', 'Sign'];
 let draft = null;
@@ -39,18 +39,24 @@ export function startWarrantyJob(job, customer) {
   go('bookin');
 }
 
-// New insurance job from the Insurance tab: book-in with the job type already set.
-// Switching between the two keeps anything already typed (customer, device…).
+// The two top buttons are kept completely separate: "+ Book in" (normal repair) and "+ Damage report" (insurance).
+// Each has its own booking. Switching parks the other one untouched, so nothing typed moves across or is lost.
+const parked = { repair: null, insurance: null };
+const newInsuranceDraft = () => ({ ...newDraft(), jobType: 'insurance', quoteMode: 'assess' });
 export function startInsuranceJob() {
-  if (draft && bookingInProgress()) { draft.jobType = 'insurance'; draft.quoteMode = 'assess'; }
-  else draft = { ...newDraft(), jobType: 'insurance', quoteMode: 'assess' };
+  if (draft?.jobType !== 'insurance') {
+    if (draft && bookingInProgress()) parked.repair = draft;
+    draft = parked.insurance || newInsuranceDraft(); parked.insurance = null;
+  }
   go('bookin');
 }
 
-// "+ Book in": a normal walk-in repair. Turns an insurance booking back into a repair.
+// "+ Book in": a normal walk-in repair, never an insurance one.
 export function startRepairJob() {
-  if (!draft) draft = newDraft();
-  else if (draft.jobType === 'insurance') draft.jobType = 'paid';
+  if (!draft || draft.jobType === 'insurance') {
+    if (draft && bookingInProgress()) parked.insurance = draft;
+    draft = parked.repair || newDraft(); parked.repair = null;
+  }
   go('bookin');
 }
 
@@ -72,8 +78,8 @@ function draw(view) {
   view.innerHTML = `
     <div class="wizard">
       ${draft.jobType === 'insurance'
-        ? '<div class="mode-banner ins"><span>INSURANCE REPORT BOOK-IN</span><button type="button" class="btn small" id="switch-type">Switch to repair book-in</button></div>'
-        : `<div class="mode-banner"><span>REPAIR BOOK-IN</span>${draft.jobType === 'paid' ? '<button type="button" class="btn small" id="switch-type">Switch to insurance report</button>' : ''}</div>`}
+        ? '<div class="mode-banner ins"><span>DAMAGE REPORT BOOK-IN (INSURANCE)</span></div>'
+        : '<div class="mode-banner"><span>REPAIR BOOK-IN</span></div>'}
       <div class="page-head"><h1>${draft.jobType === 'insurance' ? 'Book in a device for an insurance report' : 'Book in a device'}</h1>${draft.quoteNo ? `<span class="tag">From quote ${esc(draft.quoteNo)}</span>` : ''}<span class="spacer"></span>
         ${draft.step === 0 ? '<button class="btn small primary" id="to-customer">Hand to customer</button>' : ''}
         <button class="btn small ghost" id="restart">Start over</button></div>
@@ -106,10 +112,6 @@ function draw(view) {
   });
   $('#next', view).onclick = () => next(view);
   $('#to-customer', view)?.addEventListener('click', () => { draft.customerMode = true; draw(view); });
-  $('#switch-type', view)?.addEventListener('click', () => {
-    if (draft.jobType === 'insurance') draft.jobType = 'paid'; else { draft.jobType = 'insurance'; draft.quoteMode = 'assess'; }
-    draw(view);
-  });
   $('#restart', view).onclick = async () => {
     if (await confirmBox('Clear this booking and start again?', { ok: 'Start over', danger: true })) {
       draft.photos.forEach(p => URL.revokeObjectURL(p.url));
@@ -502,7 +504,9 @@ const STEP_VIEWS = [
       <div class="card stack"><h2 style="margin:0">Job</h2>
         ${warranty
           ? `<p class="pill" style="--sc:var(--s-approval);justify-self:start">Warranty return for ${esc(draft.warrantyOfNo)}: no charge to the customer</p>`
-          : `<div class="seg">${JOB_TYPES.filter(t => t.id !== 'warranty').map(t => `<button type="button" data-seg="jobType" data-value="${t.id}">${esc(t.label)}</button>`).join('')}</div>`}
+          : draft.jobType === 'insurance'
+          ? '<p class="pill" style="justify-self:start">Insurance damage report</p>'
+          : `<div class="seg">${JOB_TYPES.filter(t => t.id !== 'warranty' && t.id !== 'insurance').map(t => `<button type="button" data-seg="jobType" data-value="${t.id}">${esc(t.label)}</button>`).join('')}</div>`}
         <div class="grid-2">
           <label class="field">Technician <span class="hint">who will fix it (optional)</span>
             <select id="q-tech"><option value="">Not assigned yet</option></select></label>
@@ -651,6 +655,6 @@ function done(view, job) {
   $('#d-label', view).onclick = () => printLabel(job);
   $('#d-wa', view).onclick = () => openWhatsApp(job);
   $('#d-open', view).onclick = () => go('job-' + job.id);
-  $('#d-new', view).onclick = () => { draft = newDraft(); draw(view); };
+  $('#d-new', view).onclick = () => { draft = job.jobType === 'insurance' ? newInsuranceDraft() : newDraft(); draw(view); };
   toast(`${job.jobNo} booked in`);
 }
