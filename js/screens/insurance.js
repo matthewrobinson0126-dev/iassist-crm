@@ -1,9 +1,9 @@
 // Insurance tab: every damage report (DR-0001…) and every insurance job still waiting for one.
-import * as repo from '../repo.js?v=20261209221950';
-import { statusLabel } from '../repo.js?v=20261209221950';
-import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209221950';
-import { startInsuranceJob } from './bookin.js?v=20261209221950';
-import { go } from '../app.js?v=20261209221950';
+import * as repo from '../repo.js?v=20261209222417';
+import { jobStatusLabel } from '../repo.js?v=20261209222417';
+import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209222417';
+import { startInsuranceJob } from './bookin.js?v=20261209222417';
+import { go } from '../app.js?v=20261209222417';
 
 let q = '', show = 'all';
 
@@ -35,7 +35,7 @@ export async function renderInsurance(view) {
         <div class="grow">
           <div class="row" style="gap:8px">${j.reportNo ? `<b class="mono">${esc(j.reportNo)}</b>` : j.report?.draft ? '<span class="tag">Draft saved</span>' : '<span class="tag hot">Report needed</span>'}
             <span class="muted mono">${esc(j.jobNo)}</span>
-            ${j.reportNo ? `<span class="tag ${ber ? 'hot' : ''}">${ber ? 'Beyond economical repair' : 'Repairable'}</span>` : `<span class="muted">${esc(statusLabel(j.status))}</span>`}</div>
+            ${j.reportNo ? `<span class="tag ${ber ? 'hot' : ''}">${ber ? 'Beyond economical repair' : 'Repairable'}</span>` : `<span class="muted">${esc(jobStatusLabel(j))}</span>`}</div>
           <div style="font-size:1.05rem;margin-top:4px"><b>${esc(j.customerName)}</b> · ${esc(j.model)}${j.serial ? ` <span class="muted mono">${esc(j.serial)}</span>` : ''}</div>
           <div class="muted">${j.reportNo ? `${fmtDate(r.assessedAt)} · ${esc(r.cause || '')}${ber && r.replacementValue != null ? ` · replacement ${money(r.replacementValue)}` : !ber && r.repairCost != null ? ` · repair ${money(r.repairCost)}` : ''}` : `Booked in ${fmtDate(j.createdAt)}`}</div>
         </div>

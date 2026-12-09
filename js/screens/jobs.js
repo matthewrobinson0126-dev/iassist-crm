@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209221950';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209221950';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209221950';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209221950';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209221950';
-import { startWarrantyJob } from './bookin.js?v=20261209221950';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209221950';
-import { openWhatsApp } from '../messages.js?v=20261209221950';
-import { go } from '../app.js?v=20261209221950';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209221950';
+import * as repo from '../repo.js?v=20261209222417';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261209222417';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209222417';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209222417';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209222417';
+import { startWarrantyJob } from './bookin.js?v=20261209222417';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209222417';
+import { openWhatsApp } from '../messages.js?v=20261209222417';
+import { go } from '../app.js?v=20261209222417';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209222417';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -137,7 +137,7 @@ export async function renderJob(view, id) {
     <div class="page-head">
       <a href="#jobs" class="btn small ghost">← Jobs</a>
       <h1 class="mono">${esc(job.jobNo)}</h1>
-      <span class="pill" style="--sc:${sc(job.status)}">${esc(statusLabel(job.status))}</span>
+      <span class="pill" style="--sc:${sc(job.status)}">${esc(jobStatusLabel(job))}</span>
       ${job.outcome ? `<span class="tag">${esc(repo.outcomeLabel(job.outcome))}</span>` : ''}
       ${job.urgent ? '<span class="tag hot">Urgent</span>' : ''}
       ${job.jobType && job.jobType !== 'paid' ? `<span class="tag">${esc(jobTypeLabel(job.jobType))}${job.warrantyOf ? ` for <a href="#job-${job.warrantyOf}">${esc(job.warrantyOfNo || 'original job')}</a>` : ''}</span>` : ''}
@@ -156,7 +156,7 @@ export async function renderJob(view, id) {
       <label class="check"><input type="checkbox" id="j-urgent" ${job.urgent ? 'checked' : ''}> Urgent</label>
     </div></div>` : ''}
     ${!collected ? `<div class="card stack" style="margin-bottom:18px"><h2 style="margin:0">Move to</h2>
-      <div class="status-row">${STATUSES.filter(s => !['collected', 'closed'].includes(s.id)).map(s =>
+      <div class="status-row">${statusesFor(job).map(s =>
         `<button class="status-btn ${s.id === job.status ? 'on' : ''}" data-s="${s.id}" style="--sc:${sc(s.id)}"><span class="dot"></span>${esc(s.label)}</button>`).join('')}</div></div>` : ''}
     <div class="job-layout">
       <div class="stack">
@@ -335,7 +335,7 @@ export async function renderJob(view, id) {
   }
   $$('[data-s]', view).forEach(b => b.onclick = async () => {
     job = await repo.setStatus(job, b.dataset.s);
-    toast(`${job.jobNo}: ${statusLabel(job.status)}`);
+    toast(`${job.jobNo}: ${jobStatusLabel(job)}`);
     reload();
   });
   $('#j-wa', view).onclick = () => openWhatsApp(job);

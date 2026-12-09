@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209221950';
-import { uid, now } from './ui.js?v=20261209221950';
+import { db, remote } from './db.js?v=20261209222417';
+import { uid, now } from './ui.js?v=20261209222417';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -14,6 +14,20 @@ export const STATUSES = [
   { id: 'closed', label: 'Closed' },
 ];
 export const statusLabel = id => STATUSES.find(s => s.id === id)?.label || id;
+// Insurance (damage report) jobs only: their own "Move to" steps. Same stored statuses, insurance names.
+// Normal repair jobs keep STATUSES exactly as they are.
+export const INSURANCE_STATUSES = [
+  { id: 'booked', label: 'Booked in' },
+  { id: 'diagnosing', label: 'Waiting assessment' },
+  { id: 'approval', label: 'Assessed' },
+  { id: 'unfixed', label: 'BER' },
+  { id: 'repairing', label: 'Repairing' },
+  { id: 'parts', label: 'Waiting for parts' },
+  { id: 'ready', label: 'Ready – fixed' },
+];
+export const statusesFor = job => (job?.jobType === 'insurance' ? INSURANCE_STATUSES : STATUSES.filter(s => !['collected', 'closed'].includes(s.id)));
+export const jobStatusLabel = (job, id = job?.status) =>
+  (job?.jobType === 'insurance' && INSURANCE_STATUSES.find(s => s.id === id)?.label) || statusLabel(id);
 // How a job ended. Handed back to the customer, or closed without them collecting it.
 export const HANDBACK_OUTCOMES = [
   { id: 'repaired', label: 'Repaired' }, { id: 'unrepairable', label: 'Couldn’t be repaired' },
@@ -448,9 +462,11 @@ export async function setStatus(job, status) {
   if (status === job.status) return job;
   if (status === 'collected' || status === 'closed') throw new Error('Use Hand back or Close job to finish a job.');
   const next = await saveJob(job, { status, statusAt: now() });
-  await logEvent(job, 'status', `${statusLabel(job.status)} → ${statusLabel(status)}`);
+  await logEvent(job, 'status', `${jobStatusLabel(job, job.status)} → ${jobStatusLabel(job, status)}`);
   if (['approval', 'parts', 'ready', 'unfixed'].includes(status) && !job.demo) {
-    if (!(status === 'approval' && job.jobType === 'warranty')) notify(next, status);
+    // Insurance: no "waiting for your approval" or "ready to collect (not fixed)" email. The damage report email covers it.
+    const insuranceQuiet = job.jobType === 'insurance' && (status === 'approval' || status === 'unfixed');
+    if (!(status === 'approval' && job.jobType === 'warranty') && !insuranceQuiet) notify(next, status);
   }
   return next;
 }
