@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209224427';
-import { uid, now } from './ui.js?v=20261209224427';
+import { db, remote } from './db.js?v=20261209224916';
+import { uid, now } from './ui.js?v=20261209224916';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -955,6 +955,27 @@ export async function quoteFromJob(job) {
     lines: job.lines.map(({ name, qty, price }) => ({ name, qty, price })) });
 }
 
+// Repairable insurance report: a quote with just the repair (the damage report fee is waived if they go ahead).
+export async function insuranceRepairQuote(job) {
+  requireUser();
+  const cost = Number(job.report?.repairCost);
+  if (!(cost > 0)) throw new Error('Add the repair cost on the damage report first (tap Edit on the report).');
+  const open = (await quotesForJob(job.id)).find(q => q.status === 'draft' || q.status === 'sent');
+  return saveQuote({ ...(open || { jobId: job.id, jobNo: job.jobNo, customerId: job.customerId, demo: !!job.demo }),
+    deviceType: job.deviceType, model: job.model, fault: open?.fault || (job.faults || []).join(', ') || job.faultNotes || '',
+    lines: [{ name: `Repair – ${job.model}`, qty: 1, price: cost }] });
+}
+// Insurance repair accepted: the damage report fee is waived, so the job's lines become the quote's repair lines.
+async function waiveReportFeeOnAccept(job, q) {
+  if (job.jobType !== 'insurance' || !(job.lines || []).some(l => /damage report/i.test(l.name || ''))) return job;
+  const keep = (job.lines || []).filter(l => !/damage report/i.test(l.name || ''));
+  const add = (q.lines || []).filter(l => !keep.some(k => k.name === l.name));
+  const lines = [...keep, ...add];
+  const next = await saveJob(job, { lines, quote: linesTotal(lines) });
+  await logEvent(job, 'lines', 'Damage report fee waived: the repair was accepted');
+  return next;
+}
+
 // Mark as sent, email the link (when the customer has an email address) and move a linked job to "Waiting for approval".
 export async function sendQuote(q) {
   requireUser();
@@ -976,7 +997,7 @@ export async function sendQuote(q) {
       await logEvent(job, 'quote', `Quote ${next.quoteNo} sent: R${next.total}`);
       if (['booked', 'diagnosing'].includes(j.status)) {          // no separate "approval" email: the quote email covers it
         await saveJob(j, { status: 'approval', statusAt: now() });
-        await logEvent(job, 'status', `${statusLabel(j.status)} → ${statusLabel('approval')}`);
+        await logEvent(job, 'status', `${jobStatusLabel(j, j.status)} → ${jobStatusLabel(j, 'approval')}`);
       }
     }
   }
@@ -998,6 +1019,7 @@ export async function answerQuote(q, accepted, note = '') {
       await logEvent(job, 'quote', `Quote ${q.quoteNo} ${accepted ? 'ACCEPTED' : 'DECLINED'} (recorded by ${me.name})${note.trim() ? `: ${note.trim()}` : ''}`);
       if (accepted) {
         let j = job.jobType !== 'warranty' ? await saveJob(job, { quote: q.total }) : job;
+        j = await waiveReportFeeOnAccept(j, q);
         if (['booked', 'diagnosing', 'approval'].includes(j.status)) j = await setStatus(j, 'repairing');
       }
     }

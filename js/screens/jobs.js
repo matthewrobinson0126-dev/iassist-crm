@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209224427';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261209224427';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209224427';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209224427';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209224427';
-import { startWarrantyJob } from './bookin.js?v=20261209224427';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209224427';
-import { openWhatsApp } from '../messages.js?v=20261209224427';
-import { go } from '../app.js?v=20261209224427';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209224427';
+import * as repo from '../repo.js?v=20261209224916';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261209224916';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209224916';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209224916';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209224916';
+import { startWarrantyJob } from './bookin.js?v=20261209224916';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209224916';
+import { openWhatsApp } from '../messages.js?v=20261209224916';
+import { go } from '../app.js?v=20261209224916';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209224916';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -219,11 +219,11 @@ export async function renderJob(view, id) {
             <dt>Assessed</dt><dd>${fmtDate(job.report?.assessedAt)} by ${esc(job.report?.technician || '')}</dd></dl>
           <div class="row">${job.report?.result === 'ber'
             ? '<button class="btn small primary" id="j-report-email">Email BER report to client</button>'
-            : '<button class="btn small primary" id="j-report-price">Send price to client</button><button class="btn small" id="j-report-email">Email report</button>'}
+            : '<button class="btn small primary" id="j-report-price">Email report + price to client</button>'}
             <button class="btn small" id="j-report-print">Check PDF</button><button class="btn small ghost" id="j-report-edit">Edit</button></div>
           <p class="muted" style="margin:0">${job.report?.result === 'ber'
             ? 'Tap <b>Check PDF</b> to see the report, then email it: the client is told it is beyond economical repair, with your reason, and gets the PDF for their insurer.'
-            : 'Tap <b>Check PDF</b> to see the report, then <b>Send price to client</b>: they get the repair price to accept or decline online.'}</p>
+            : 'Tap <b>Check PDF</b> to see the report, then <b>Email report + price to client</b>: one email with the PDF report and the repair price to accept or decline online. The R450 report fee is waived if they go ahead.'}</p>
         </div>` : ''}
         <div class="card"><div class="row"><h2 style="margin:0">Money</h2><span class="spacer"></span>
           ${!collected && job.jobType !== 'warranty' ? '<button class="btn small primary" id="j-quote-cust">Quote customer</button>' : ''}
@@ -345,8 +345,17 @@ export async function renderJob(view, id) {
   $('#j-report-edit', view)?.addEventListener('click', () => reportModal(job, photos, reload));
   if (sessionStorage.getItem('openReportFor') === job.id) { sessionStorage.removeItem('openReportFor'); reportModal(job, photos, reload); }
   $('#j-report-print', view)?.addEventListener('click', () => checkReportPdf(job, photos));
-  $('#j-report-price', view)?.addEventListener('click', () => quoteCustomer({
-    what: `Repair – ${job.model}`, price: job.report?.repairCost ?? '' }));
+  $('#j-report-price', view)?.addEventListener('click', async () => {
+    const cost = Number(job.report?.repairCost);
+    if (!(cost > 0)) return toast('Add the repair cost on the damage report first (tap Edit).', 'error');
+    if (!(await confirmBox(`Email ${job.customerName} the damage report PDF and the repair price of ${money(cost)} to accept or decline online? The job moves to Assessed. The R450 report fee is waived if they go ahead.`, { ok: 'Send email' }))) return;
+    try {
+      const q = await repo.insuranceRepairQuote(job);
+      const r = await repo.sendQuote(q);
+      toast(r.email?.sent ? `Report + price emailed to ${r.email.to}` : `Quote ${r.quote.quoteNo} saved, not emailed: ${r.email?.skipped || r.email?.error}`, r.email?.sent ? '' : 'error');
+    } catch (ex) { toast(ex.message, 'error'); }
+    reload();
+  });
   $('#j-report-email', view)?.addEventListener('click', async () => {
     const ber = job.report?.result === 'ber';
     if (!(await confirmBox(ber
