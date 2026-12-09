@@ -1,6 +1,6 @@
 // Public quote page: the customer reads their quote and taps Accept or Decline (no login; the link's token is the key).
-import { CONFIG } from './config.js?v=20261209222627';
-import { esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209222627';
+import { CONFIG } from './config.js?v=20261209223225';
+import { esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209223225';
 
 const app = document.getElementById('app');
 const token = new URLSearchParams(location.search).get('q');
@@ -14,7 +14,7 @@ async function call(action, note) {
   return { ok: r.ok, d };
 }
 
-const brand = name => `<div class="brand"><img src="icons/icon.svg" alt=""><span>${esc(name || 'iAssist')}</span></div>`;
+const brand = name => `<div class="brand"><img src="icons/icon.svg" alt=""><span>${esc(name || 'iAssist Repair')}</span></div>`;
 const show = inner => { app.innerHTML = `${brand()}<div class="card">${inner}</div>`; };
 
 async function load() {

@@ -1,6 +1,6 @@
 // Public tracking page: reads the job status through the "track" server function (no login).
-import { CONFIG } from './config.js?v=20261209222627';
-import { esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209222627';
+import { CONFIG } from './config.js?v=20261209223225';
+import { esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261209223225';
 
 const app = document.getElementById('app');
 const ORDER = ['Booked in', 'Being checked', 'Being repaired', 'Ready to collect', 'Collected'];
@@ -22,7 +22,7 @@ async function load() {
   }
 }
 
-function show(inner) { app.innerHTML = `<div class="brand"><img src="icons/icon.svg" alt=""><span>iAssist</span></div><div class="card">${inner}</div>`; }
+function show(inner) { app.innerHTML = `<div class="brand"><img src="icons/icon.svg" alt=""><span>iAssist Repair</span></div><div class="card">${inner}</div>`; }
 
 function render(d) {
   document.title = `${d.jobNo} · ${d.statusLabel} · ${d.shop.name}`;

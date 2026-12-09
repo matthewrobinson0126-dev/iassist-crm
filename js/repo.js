@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209222627';
-import { uid, now } from './ui.js?v=20261209222627';
+import { db, remote } from './db.js?v=20261209223225';
+import { uid, now } from './ui.js?v=20261209223225';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -79,7 +79,7 @@ const DEFAULT_TERMS = RECOMMENDED_TERMS;
 
 const DEFAULT_SETTINGS = {
   id: 'shop',
-  shopName: 'iAssist',
+  shopName: 'iAssist Repair',
   address: 'Shop 4, Silvercrest Shopping Centre, 11 Swemmer Rd, Silvamonte, Johannesburg, 2192',
   phone: '',
   email: '',
