@@ -1,8 +1,8 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261209220332';
-import { $, $$, esc, initials, toast, modal, confirmBox } from '../ui.js?v=20261209220332';
-import { go } from '../app.js?v=20261209220332';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261209220332';
+import * as repo from '../repo.js?v=20261209221807';
+import { $, $$, esc, initials, toast, modal, confirmBox } from '../ui.js?v=20261209221807';
+import { go } from '../app.js?v=20261209221807';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261209221807';
 
 export async function renderSettings(view) {
   if (!repo.auth.isOwner()) { view.innerHTML = '<div class="card empty"><h2>Only the owner can open Settings</h2></div>'; return; }

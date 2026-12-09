@@ -1,9 +1,9 @@
 // Insurance tab: every damage report (DR-0001…) and every insurance job still waiting for one.
-import * as repo from '../repo.js?v=20261209220332';
-import { statusLabel } from '../repo.js?v=20261209220332';
-import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209220332';
-import { startInsuranceJob } from './bookin.js?v=20261209220332';
-import { go } from '../app.js?v=20261209220332';
+import * as repo from '../repo.js?v=20261209221807';
+import { statusLabel } from '../repo.js?v=20261209221807';
+import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209221807';
+import { startInsuranceJob } from './bookin.js?v=20261209221807';
+import { go } from '../app.js?v=20261209221807';
 
 let q = '', show = 'all';
 
@@ -18,9 +18,9 @@ export async function renderInsurance(view) {
     <p class="muted" style="margin:-6px 0 14px">Damage reports for insurance claims. Book the device in as an insurance job, check it, then open the job and tap <b>Damage report</b>.</p>
     <div class="chips" style="margin-bottom:14px">
       <button class="chip" data-s="all">All <span class="num">${jobs.length}</span></button>
-      <button class="chip" data-s="todo">Report still needed <span class="num">${todo.length}</span></button>
-      <button class="chip" data-s="done">Reports done <span class="num">${done.length}</span></button>
-      <button class="chip" data-s="ber">Beyond economical repair <span class="num">${done.filter(j => j.report?.result === 'ber').length}</span></button>
+      <button class="chip" data-s="todo">Waiting assessment <span class="num">${todo.length}</span></button>
+      <button class="chip" data-s="done">Assessed <span class="num">${done.length}</span></button>
+      <button class="chip" data-s="ber">BER <span class="num">${done.filter(j => j.report?.result === 'ber').length}</span></button>
     </div>
     <div class="collect-list" id="ins-list"></div>`;
   const input = $('#ins-q', view); input.value = q;

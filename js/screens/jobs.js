@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209220332';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209220332';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209220332';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209220332';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209220332';
-import { startWarrantyJob } from './bookin.js?v=20261209220332';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209220332';
-import { openWhatsApp } from '../messages.js?v=20261209220332';
-import { go } from '../app.js?v=20261209220332';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209220332';
+import * as repo from '../repo.js?v=20261209221807';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209221807';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209221807';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209221807';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209221807';
+import { startWarrantyJob } from './bookin.js?v=20261209221807';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209221807';
+import { openWhatsApp } from '../messages.js?v=20261209221807';
+import { go } from '../app.js?v=20261209221807';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209221807';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -350,7 +350,7 @@ export async function renderJob(view, id) {
   $('#j-report-email', view)?.addEventListener('click', async () => {
     const ber = job.report?.result === 'ber';
     if (!(await confirmBox(ber
-      ? `Email ${job.customerName} that their ${job.model} is beyond economical repair, with your reason and the PDF report?`
+      ? `Email ${job.customerName} that their ${job.model} is beyond economical repair, with your reason, the PDF report and the collection / e-waste / assessment fee terms? The job then moves to Ready – not fixed.`
       : `Email the damage report PDF to ${job.customerName}?`, { ok: 'Send email' }))) return;
     const r = await repo.emailReport(job);
     toast(r.sent ? `Report emailed to ${r.to}` : `Not emailed: ${r.skipped || r.error}`, r.sent ? '' : 'error');
