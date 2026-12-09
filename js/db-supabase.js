@@ -1,6 +1,6 @@
 // Cloud storage: Supabase (Postgres + private photo storage + staff logins).
 // Same calls as db-local.js; field names are converted camelCase ↔ snake_case.
-import { CONFIG } from './config.js?v=20261209215312';
+import { CONFIG } from './config.js?v=20261209220332';
 
 // A password-reset email links here as ?reset=<token>. The token is only used when the person saves.
 const RESET_TOKEN = new URLSearchParams(location.search).get('reset');
@@ -38,7 +38,12 @@ function fromRow(table, row) {
   for (const [k, v] of Object.entries(row)) obj[rev[k] || toCamel(k)] = v;
   return obj;
 }
-const check = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+const check = ({ data, error }) => {
+  if (error && /permission denied for table|JWT expired|invalid JWT/i.test(error.message))
+    throw new Error('You have been signed out (the CRM was locked or signed out in another tab). Copy anything you typed, tap Lock, sign in again and try again.');
+  if (error) throw new Error(error.message);
+  return data;
+};
 
 // Fetch every row, 1000 at a time (Supabase's page limit).
 async function fetchAll(build) {

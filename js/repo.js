@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261209215312';
-import { uid, now } from './ui.js?v=20261209215312';
+import { db, remote } from './db.js?v=20261209220332';
+import { uid, now } from './ui.js?v=20261209220332';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -98,9 +98,12 @@ async function hashPin(pin, salt) {
 
 const publicStaff = s => s && ({ id: s.id, name: s.name, role: s.role, active: s.active, commissionPct: Number(s.commissionPct ?? s.commission_pct) || 0 });
 
+// Last time anyone used the app in ANY tab on this device (shared between tabs).
+const ACTIVE_KEY = 'iassist-crm-active';
+export const lastActiveAnyTab = () => { try { return Number(localStorage.getItem(ACTIVE_KEY)) || 0; } catch { return 0; } };
 function saveSession() {
   try {
-    if (me) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id: me.id, at: Date.now() }));
+    if (me) { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id: me.id, at: Date.now() })); localStorage.setItem(ACTIVE_KEY, String(Date.now())); }
     else sessionStorage.removeItem(SESSION_KEY);
   } catch { /* private mode: stay signed in for this page only */ }
 }
@@ -160,7 +163,9 @@ export const auth = {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
       const settings = await getSettings().catch(() => DEFAULT_SETTINGS);
-      const fresh = raw && Date.now() - JSON.parse(raw).at <= settings.idleLockMinutes * 60000;
+      // Fresh if this tab, or any other open tab, was used recently: a new tab joins the sign-in instead of ending it.
+      const lastAt = Math.max(raw ? JSON.parse(raw).at : 0, lastActiveAnyTab());
+      const fresh = Date.now() - lastAt <= settings.idleLockMinutes * 60000;
       if (remote) {
         if (fresh) me = publicStaff(await remote.currentStaff());
         else await remote.signOut();
