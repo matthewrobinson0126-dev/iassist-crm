@@ -1,9 +1,9 @@
 // Insurance tab: every damage report (DR-0001…) and every insurance job still waiting for one.
-import * as repo from '../repo.js?v=20261209222417';
-import { jobStatusLabel } from '../repo.js?v=20261209222417';
-import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209222417';
-import { startInsuranceJob } from './bookin.js?v=20261209222417';
-import { go } from '../app.js?v=20261209222417';
+import * as repo from '../repo.js?v=20261209222627';
+import { jobStatusLabel } from '../repo.js?v=20261209222627';
+import { $, $$, esc, money, fmtDate, toast } from '../ui.js?v=20261209222627';
+import { startInsuranceJob } from './bookin.js?v=20261209222627';
+import { go } from '../app.js?v=20261209222627';
 
 let q = '', show = 'all';
 
@@ -41,13 +41,14 @@ export async function renderInsurance(view) {
         </div>
         <div class="collect-actions">
           ${j.reportNo ? `<button class="btn" data-pdf="${j.id}">Print / PDF</button><button class="btn" data-mail="${j.id}">Email</button>` : ''}
-          <button class="btn ${j.reportNo ? 'ghost small' : 'primary'}" data-open="${j.id}">${j.reportNo ? 'Open job' : 'Write report'}</button>
+          ${j.reportNo ? '' : `<button class="btn" data-open="${j.id}">Open job</button>`}
+          <button class="btn ${j.reportNo ? 'ghost small' : 'primary'}" data-open="${j.id}" ${j.reportNo ? '' : 'data-write="1"'}>${j.reportNo ? 'Open job' : 'Write report'}</button>
         </div></div>`;
     }).join('') || `<div class="card empty">${jobs.length ? 'Nothing in this list.' : 'No insurance reports yet. Tap <b>+ New insurance job</b> to book one in.'}</div>`;
     const byId = id => jobs.find(j => j.id === id);
     $$('[data-open]', view).forEach(b => b.onclick = () => {
       // "Write report" goes straight into the damage report form on the job.
-      if (b.textContent.trim() === 'Write report') sessionStorage.setItem('openReportFor', b.dataset.open);
+      if (b.dataset.write) sessionStorage.setItem('openReportFor', b.dataset.open);
       go('job-' + b.dataset.open);
     });
     $$('[data-mail]', view).forEach(b => b.onclick = async () => {
