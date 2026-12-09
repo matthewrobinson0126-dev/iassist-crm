@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261209210057';
-import { STATUSES, statusLabel } from '../repo.js?v=20261209210057';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209210057';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209210057';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209210057';
-import { startWarrantyJob } from './bookin.js?v=20261209210057';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209210057';
-import { openWhatsApp } from '../messages.js?v=20261209210057';
-import { go } from '../app.js?v=20261209210057';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209210057';
+import * as repo from '../repo.js?v=20261209212817';
+import { STATUSES, statusLabel } from '../repo.js?v=20261209212817';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261209212817';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDINGS, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261209212817';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261209212817';
+import { startWarrantyJob } from './bookin.js?v=20261209212817';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261209212817';
+import { openWhatsApp } from '../messages.js?v=20261209212817';
+import { go } from '../app.js?v=20261209212817';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261209212817';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -343,6 +343,7 @@ export async function renderJob(view, id) {
   $('#j-label', view).onclick = () => printLabel(job);
   $('#j-report', view).onclick = () => reportModal(job, photos, reload);
   $('#j-report-edit', view)?.addEventListener('click', () => reportModal(job, photos, reload));
+  if (sessionStorage.getItem('openReportFor') === job.id) { sessionStorage.removeItem('openReportFor'); reportModal(job, photos, reload); }
   $('#j-report-print', view)?.addEventListener('click', () => checkReportPdf(job, photos));
   $('#j-report-price', view)?.addEventListener('click', () => quoteCustomer({
     what: `Repair – ${job.model}`, price: job.report?.repairCost ?? '' }));
