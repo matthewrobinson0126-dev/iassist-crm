@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261215225913';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215225913';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215225913';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215225913';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215225913';
-import { startWarrantyJob } from './bookin.js?v=20261215225913';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215225913';
-import { openWhatsApp } from '../messages.js?v=20261215225913';
-import { go } from '../app.js?v=20261215225913';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215225913';
+import * as repo from '../repo.js?v=20261215230526';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215230526';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215230526';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261215230526';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215230526';
+import { startWarrantyJob } from './bookin.js?v=20261215230526';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215230526';
+import { openWhatsApp } from '../messages.js?v=20261215230526';
+import { go } from '../app.js?v=20261215230526';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215230526';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -162,9 +162,9 @@ export async function renderJob(view, id) {
       ${!collected ? `<button class="btn" id="j-close">Close job</button><button class="btn ${['ready', 'unfixed'].includes(job.status) ? 'primary' : ''}" id="j-hand">Hand back</button>` : ''}
     </div>
     ${job.sentTo && !collected ? `<div class="card out-banner" style="margin-bottom:18px">
-      <div><b>Sent out to ${esc(job.sentTo)}</b><div class="muted">Since ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div>
+      <div><b>Sent out to ${esc(job.sentTo)}</b>${job.sentCode ? ` <span class="mono muted">${esc(job.sentCode)}</span>` : ''}<div class="muted">Since ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div>
       <div class="muted">${job.sentPhone && shopSettings.repairerSms === false ? `Cell ${esc(job.sentPhone)}. Repairer SMS is switched off in Settings, so no SMS goes out.` : job.sentPhone ? `SMS to ${esc(job.sentPhone)}${remindDays > 0 ? `, reminded every ${remindDays} days${job.sentRemindedAt ? ` (last ${fmtDate(job.sentRemindedAt)})` : ''}` : ''}.` : 'No cell number, so no SMS reminders. Add it in Settings → Outside repairers.'}</div></div>
-      <button class="btn" id="j-back">Back in the shop</button></div>` : ''}
+      <div class="row" style="flex-wrap:nowrap"><button class="btn" id="j-out-edit">Edit / SMS</button><button class="btn" id="j-back">Back in the shop</button></div></div>` : ''}
     ${!collected ? `<div class="card" style="margin-bottom:18px"><div class="row">
       <label class="field" style="min-width:220px;flex:1">Technician<select id="j-tech"><option value="">Not assigned</option></select></label>
       <label class="field" style="min-width:220px;flex:1">Sent out to <span class="hint">staff only</span><select id="j-out">
@@ -306,29 +306,54 @@ export async function renderJob(view, id) {
     techSel.onchange = async () => { job = await repo.assignTech(job, techSel.value); toast(job.technicianName ? `Assigned to ${job.technicianName}` : 'Unassigned'); reload(); };
   }
   const outSel = $('#j-out', view);
+  // Picking a repairer opens a check: the short code (editable) and the exact SMS they will get, before anything is saved.
+  const sendOutModal = pick => {
+    const other = !pick;
+    const smsOn = shopSettings.repairerSms !== false;
+    const m = modal(`<h2>${other ? 'Sent out to someone else' : `Send ${esc(job.jobNo)} to ${esc(pick.name)}`}</h2>
+      ${other ? `<label class="field">Who has it? <span class="hint">name and company</span><input id="so-name" maxlength="80" placeholder="e.g. Sipho (Fix-It Lab) – iPhone boards"></label>` : ''}
+      <label class="field">Their cell number <span class="hint">${other ? 'optional: ' : ''}for the SMS and reminders</span><input id="so-phone" type="tel" maxlength="30" value="${esc(pick?.phone || '')}" placeholder="082 123 4567"></label>
+      <label class="field">Short code in the SMS <span class="hint">device-fault-job, change it if you like (e.g. PS5-BEEPON-${esc(job.jobNo)})</span>
+        <input id="so-code" maxlength="40" value="${esc(job.sentTo && job.sentCode ? job.sentCode : sendOutCode(job))}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <div class="sms-preview"><div class="muted" id="so-count"></div><div id="so-text"></div></div>
+      <p class="muted" id="so-note" style="margin:0"></p>
+      <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="so-ok">Save</button></div>`);
+    const name = () => other ? $('#so-name', m.el).value.trim() : pick.name;
+    const draw = () => {
+      const phone = $('#so-phone', m.el).value.trim(), code = repo.cleanCode($('#so-code', m.el).value);
+      const text = repo.repairerSmsText(shopSettings, name() || 'there', code || job.jobNo);
+      const willSend = smsOn && repo.digits(phone).length >= 9;
+      $('#so-text', m.el).textContent = text;
+      $('#so-count', m.el).textContent = `SMS preview · ${text.length}/160 characters · 1 credit`;
+      $('#so-note', m.el).textContent = !smsOn ? 'Repairer SMS is switched off in Settings, so nothing is sent. The job is just marked as sent out.'
+        : !willSend ? 'No cell number, so no SMS. The job is just marked as sent out.'
+        : `Sends this SMS now, then a reminder every ${Number(shopSettings.repairerRemindDays ?? 3) || '–'} days until it is back. The customer isn’t told.`;
+      $('#so-ok', m.el).textContent = willSend ? 'Save and send SMS' : 'Save';
+    };
+    m.el.addEventListener('input', draw); draw();
+    m.el.querySelector('[data-close]').addEventListener('click', () => { outSel.value = job.sentTo || ''; });
+    ($('#so-name', m.el) || $('#so-code', m.el)).focus();
+    $('#so-ok', m.el).onclick = async () => {
+      const btn = $('#so-ok', m.el); btn.disabled = true;
+      try {
+        const r = await repo.sendOut(job, name(), $('#so-phone', m.el).value, $('#so-code', m.el).value);
+        job = r.job; m.close();
+        toast(r.sms?.sent ? `Sent out to ${job.sentTo}. SMS sent to them.` : r.sms?.error ? `Sent out to ${job.sentTo}, but the SMS failed: ${r.sms.error}`
+          : `Sent out to ${job.sentTo}${r.sms?.skipped && r.sms.skipped !== 'No cell number' ? ` (no SMS: ${r.sms.skipped})` : ''}`, r.sms?.error ? 'error' : '');
+        reload();
+      } catch (e) { btn.disabled = false; toast(e.message, 'error'); }
+    };
+  };
   if (outSel) outSel.onchange = async () => {
     try {
       if (!outSel.value) { job = await repo.backInShop(job); toast('Back in the shop'); return reload(); }
-      const smsToast = (r, name) => toast(r.sms?.sent ? `Sent out to ${name}. SMS sent to them.` : r.sms?.error ? `Sent out to ${name}, but the SMS failed: ${r.sms.error}` : `Sent out to ${name}${r.sms?.skipped && r.sms.skipped !== 'No cell number' ? ` (no SMS: ${r.sms.skipped})` : ''}`, r.sms?.error ? 'error' : '');
-      if (outSel.value !== '__other') {
-        const pick = repairers.find(r => r.name === outSel.value);
-        outSel.disabled = true;
-        const r = await repo.sendOut(job, pick.name, pick.phone); job = r.job; smsToast(r, job.sentTo); return reload();
-      }
-      const m = modal(`<h2>Sent out to someone else</h2>
-        <label class="field">Who has it? <span class="hint">name and company</span><input id="so-name" maxlength="80" placeholder="e.g. Sipho (Fix-It Lab) – iPhone boards"></label>
-        <label class="field">Their cell number <span class="hint">optional: they get an SMS now and reminders</span><input id="so-phone" type="tel" maxlength="30" placeholder="082 123 4567"></label>
-        <p class="muted" style="margin:0">Only staff see this. Add regulars in Settings so they show in the list.</p>
-        <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="so-ok">Save</button></div>`);
-      m.el.querySelector('[data-close]').addEventListener('click', () => { outSel.value = job.sentTo || ''; });
-      $('#so-name', m.el).focus();
-      $('#so-ok', m.el).onclick = async () => {
-        const btn = $('#so-ok', m.el); btn.disabled = true;
-        try { const r = await repo.sendOut(job, $('#so-name', m.el).value, $('#so-phone', m.el).value); job = r.job; m.close(); smsToast(r, job.sentTo); reload(); }
-        catch (e) { btn.disabled = false; toast(e.message, 'error'); }
-      };
-    } catch (e) { toast(e.message, 'error'); outSel.disabled = false; outSel.value = job.sentTo || ''; }
+      sendOutModal(outSel.value === '__other' ? null : repairers.find(r => r.name === outSel.value));
+    } catch (e) { toast(e.message, 'error'); outSel.value = job.sentTo || ''; }
   };
+  $('#j-out-edit', view)?.addEventListener('click', () => {
+    const known = repairers.find(r => r.name === job.sentTo);
+    sendOutModal({ name: job.sentTo, phone: known?.phone || job.sentPhone || '' });
+  });
   $('#j-back', view)?.addEventListener('click', async () => { job = await repo.backInShop(job); toast('Back in the shop'); reload(); });
   $('#j-urgent', view)?.addEventListener('change', async e => { job = await repo.setUrgent(job, e.target.checked); reload(); });
   $$('[data-rm-line]', view).forEach(b => b.onclick = async () => {

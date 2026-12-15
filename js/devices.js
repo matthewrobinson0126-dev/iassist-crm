@@ -170,3 +170,47 @@ export function draftReport(job, r) {
     : `We recommend that the insurer authorises the repair at the cost quoted in this report.`;
   return { s1: s1.replace(/\.\./g, '.'), s2, s3: s3.replace(/\.\./g, '.'), s5 };
 }
+
+// ───────────── Short codes for outside repairers' SMS ─────────────
+// e.g. iPhone 13 Pro Max + No power on IA-0013 → "iPh13PM-N/P-IA-0013"; PS5 + HDMI port → "PS5-HDMI-IA-0021".
+// Staff can change the code before it is sent (e.g. "PS5-BEEPON-IA-0021").
+export const FAULT_CODES = {
+  'Screen': 'LCD', 'Glass only': 'GLASS', 'Battery': 'BATT', 'Charging port': 'C/P', 'Back glass': 'B/G', 'Camera': 'CAM',
+  'Face ID / Touch ID': 'FACEID', 'Speaker / mic': 'SPK/MIC', 'Buttons': 'BTN', 'Water damage': 'W/D', 'Liquid damage': 'W/D',
+  'No power': 'N/P', 'Software': 'SW', 'Signal / SIM': 'NOSIG', 'Bent frame': 'BENT', 'Digital Crown': 'CROWN', 'Charging': 'CHRG',
+  'Band': 'BAND', 'Keyboard': 'KB', 'Trackpad': 'TPAD', 'Charging / USB-C': 'C/P', 'Slow / software': 'SW', 'Logic board': 'BOARD',
+  'Fan / overheating': 'HOT', 'Storage': 'SSD', 'Charging port / DC jack': 'DCJACK', 'Hinge / housing': 'HINGE',
+  'Slow / Windows problems': 'SW', 'Virus / malware': 'VIRUS', 'Storage / SSD upgrade': 'SSD', 'RAM upgrade': 'RAM', 'Wi-Fi': 'WIFI',
+  'Data recovery': 'DATA', 'Storage / upgrade': 'SSD', 'Ports': 'PORTS', 'Wi-Fi / Bluetooth': 'WIFI', 'HDMI port': 'HDMI',
+  'Overheating': 'HOT', 'Disc drive': 'DISC', 'Storage / HDD': 'HDD', 'Controller drift': 'DRIFT', 'Blue light / no picture': 'BLOD',
+  'Fan noise': 'FAN', 'Joy-Con drift': 'DRIFT', 'Game card reader': 'CARD', 'Dock / HDMI': 'HDMI',
+};
+const squash = s => String(s || '').replace(/[^A-Za-z0-9+]/g, '');
+export function shortModel(model) {
+  let m = String(model || '').trim()
+    .replace(/\((\d+)(st|nd|rd|th) gen\)/i, '$1').replace(/\/M\d/g, '').replace(/[–-]M\d/g, '').replace(/["()]/g, ' ');
+  const rest = (re, prefix, map) => { let r = m.replace(re, ''); for (const [a, b] of map) r = r.replace(a, b); return prefix + squash(r); };
+  if (/^iPhone/i.test(m)) return rest(/^iPhone/i, 'iPh', [[/XS Max/i, 'XSM'], [/Pro Max/i, 'PM'], [/\bPro\b/i, 'P'], [/\bPlus\b/i, '+'], [/\bmini\b/i, 'm']]);
+  if (/^iPad/i.test(m)) return rest(/^iPad/i, 'iPad', [[/\bPro\b/i, 'P'], [/\bAir\b/i, 'A'], [/\bmini\b/i, 'm']]);
+  if (/^Apple Watch/i.test(m)) return rest(/^Apple Watch/i, 'AW', [[/\bSeries\b/i, ''], [/\bUltra\b/i, 'U']]);
+  if (/^MacBook/i.test(m)) return rest(/^MacBook/i, 'MB', [[/\bAir\b/i, 'A'], [/\bPro\b/i, 'P']]);
+  if (/^PS\d/i.test(m)) return rest(/^$/, '', [[/\bSlim\b/i, 'S'], [/\bPro\b/i, 'P'], [/\bcontroller\b/i, '']]);
+  if (/^Xbox/i.test(m)) return rest(/^Xbox/i, 'X', [[/\bSeries\b/i, 'S'], [/\bOne\b/i, 'B1'], [/\bcontroller\b/i, 'Ctrl']]);
+  if (/^Switch/i.test(m)) return rest(/^Switch/i, 'Sw', []);
+  if (/^DualSense/i.test(m)) return 'PS5Ctrl';
+  if (/^DualShock/i.test(m)) return 'PS4Ctrl';
+  if (/^Joy-Con/i.test(m)) return 'JoyCon';
+  if (/^Pro Controller/i.test(m)) return 'SwProCtrl';
+  if (/^Mac mini/i.test(m)) return rest(/^Mac mini/i, 'Mini', []);
+  for (const [a, b] of [[/^Microsoft Surface/i, 'Surf'], [/^Samsung Galaxy Book/i, 'GalBook'], [/^Lenovo/i, 'Len'], [/^Huawei/i, 'Hua'],
+    [/\s*\/.*$/, ''], [/\(budget\)/i, '']]) m = m.replace(a, b);
+  return squash(m).slice(0, 12);
+}
+export function shortFaults(job) {
+  const codes = [...new Set((job.faults || []).map(f => FAULT_CODES[f] || squash(f).toUpperCase().slice(0, 8)).filter(Boolean))];
+  if (!codes.length && job.faultNotes) codes.push(squash(String(job.faultNotes).split(/\s+/).slice(0, 2).join('')).toUpperCase().slice(0, 10));
+  let out = codes.join('+');
+  while (out.length > 20 && codes.length > 1) { codes.pop(); out = codes.join('+'); }
+  return out;
+}
+export const sendOutCode = job => [shortModel(job.model) || 'DEVICE', shortFaults(job), job.jobNo].filter(Boolean).join('-');
