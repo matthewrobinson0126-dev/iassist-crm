@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215224944';
-import { uid, now } from './ui.js?v=20261215224944';
+import { db, remote } from './db.js?v=20261215225534';
+import { uid, now } from './ui.js?v=20261215225534';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -408,22 +408,33 @@ export async function assignTech(job, staffId) {
 }
 
 // Outside repairers (staff only: the customer is never emailed or shown this).
+// Settings keep each one as "Name | cell number" (a line in Settings); the cell number gets the SMS reminders.
 export const DEFAULT_REPAIRERS = ['Molan (MTC) – motherboards', 'Ryan (Console Lab) – consoles', 'Hicham – laptops'];
-export const repairerList = s => [...(Array.isArray(s?.repairers) && s.repairers.length ? s.repairers : DEFAULT_REPAIRERS)];
-export async function sendOut(job, to) {
+export const parseRepairer = line => {
+  const [name, phone = ''] = String(line || '').split('|');
+  return { name: name.trim().slice(0, 80), phone: phone.trim().slice(0, 30) };
+};
+export const repairerList = s => (Array.isArray(s?.repairers) && s.repairers.length ? s.repairers : DEFAULT_REPAIRERS)
+  .map(parseRepairer).filter(r => r.name);
+// Sends the job out, then SMSes the repairer (never the customer) if there is a cell number.
+export async function sendOut(job, to, phone = '') {
   requireUser();
   const name = String(to || '').trim();
+  const cell = String(phone || '').trim();
   if (!name) throw new Error('Choose who it is going to.');
   if (name.length > 80) throw new Error('Keep the name under 80 characters.');
-  if (name === job.sentTo) return job;
-  const next = await saveJob(job, { sentTo: name, sentAt: now() });
+  if (cell && digits(cell).length < 9) throw new Error('That cell number looks too short.');
+  if (cell.length > 30) throw new Error('That cell number is too long.');
+  if (name === job.sentTo && cell === (job.sentPhone || '')) return { job };
+  const next = await saveJob(job, { sentTo: name, sentPhone: cell || null, sentAt: now(), sentRemindedAt: null });
   await logEvent(job, 'sentout', job.sentTo ? `Moved from ${job.sentTo} to ${name}` : `Sent out to ${name}`);
-  return next;
+  const sms = cell && !job.demo ? await notify(next, 'sentout') : { skipped: cell ? 'Demo job' : 'No cell number' };
+  return { job: next, sms };
 }
 export async function backInShop(job) {
   requireUser();
   if (!job.sentTo) return job;
-  const next = await saveJob(job, { sentTo: null, sentAt: null });
+  const next = await saveJob(job, { sentTo: null, sentPhone: null, sentAt: null, sentRemindedAt: null });
   await logEvent(job, 'sentout', `Back in the shop from ${job.sentTo}`);
   return next;
 }

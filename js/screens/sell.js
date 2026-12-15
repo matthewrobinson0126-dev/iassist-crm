@@ -1,7 +1,7 @@
 // Counter sales: sell accessories or a quick service without booking in a device. Stock comes off automatically.
-import * as repo from '../repo.js?v=20261215224944';
-import { $, $$, esc, money, fmtDateTime, toast, modal } from '../ui.js?v=20261215224944';
-import { printReceipt } from '../print.js?v=20261215224944';
+import * as repo from '../repo.js?v=20261215225534';
+import { $, $$, esc, money, fmtDateTime, toast, modal } from '../ui.js?v=20261215225534';
+import { printReceipt } from '../print.js?v=20261215225534';
 
 let cart = [], customer = null, customerName = '', discount = '', method = '';
 const norm = s => String(s || '').toLowerCase();
