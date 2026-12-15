@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261215230526';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215230526';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215230526';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261215230526';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215230526';
-import { startWarrantyJob } from './bookin.js?v=20261215230526';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215230526';
-import { openWhatsApp } from '../messages.js?v=20261215230526';
-import { go } from '../app.js?v=20261215230526';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215230526';
+import * as repo from '../repo.js?v=20261215231148';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215231148';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215231148';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261215231148';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215231148';
+import { startWarrantyJob } from './bookin.js?v=20261215231148';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215231148';
+import { openWhatsApp } from '../messages.js?v=20261215231148';
+import { go } from '../app.js?v=20261215231148';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215231148';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -21,7 +21,7 @@ const FILTERS = [
   { id: 'urgent', label: 'Urgent', test: j => j.urgent },
   { id: 'late', label: 'Late', test: isLate },
   { id: 'unassigned', label: 'Not assigned', test: j => !j.technicianId },
-  { id: 'sentout', label: 'Sent out', test: j => !!j.sentTo },
+  { id: 'sentout', label: 'Out for delivery', test: j => !!j.sentTo },
   { id: 'warranty', label: 'Warranty', test: j => j.jobType === 'warranty' },
 ];
 
@@ -118,7 +118,7 @@ function card(j) {
     <div class="dev">${esc(j.model)}</div>
     <div class="muted" style="font-size:.85rem">${esc((j.faults || []).join(', ') || j.faultNotes || '')}</div>
     <div class="muted" style="font-size:.82rem">${j.technicianName ? `Tech: ${esc(j.technicianName)}` : 'Not assigned'}</div>
-    ${j.sentTo && !repo.isClosed(j) ? `<div class="out-tag">Sent out: ${esc(j.sentTo.split(' – ')[0])}</div>` : ''}
+    ${j.sentTo && !repo.isClosed(j) ? `<div class="out-tag">Out for delivery: ${esc(j.sentTo.split(' – ')[0])}</div>` : ''}
     ${late ? `<div class="flag">Past ready date (${fmtDate(j.dueDate)})</div>` : ''}
   </button>`;
 }
@@ -162,13 +162,13 @@ export async function renderJob(view, id) {
       ${!collected ? `<button class="btn" id="j-close">Close job</button><button class="btn ${['ready', 'unfixed'].includes(job.status) ? 'primary' : ''}" id="j-hand">Hand back</button>` : ''}
     </div>
     ${job.sentTo && !collected ? `<div class="card out-banner" style="margin-bottom:18px">
-      <div><b>Sent out to ${esc(job.sentTo)}</b>${job.sentCode ? ` <span class="mono muted">${esc(job.sentCode)}</span>` : ''}<div class="muted">Since ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div>
+      <div><b>Out for delivery to ${esc(job.sentTo)}</b>${job.sentCode ? ` <span class="mono muted">${esc(job.sentCode)}</span>` : ''}<div class="muted">From ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div>
       <div class="muted">${job.sentPhone && shopSettings.repairerSms === false ? `Cell ${esc(job.sentPhone)}. Repairer SMS is switched off in Settings, so no SMS goes out.` : job.sentPhone ? `SMS to ${esc(job.sentPhone)}${remindDays > 0 ? `, reminded every ${remindDays} days${job.sentRemindedAt ? ` (last ${fmtDate(job.sentRemindedAt)})` : ''}` : ''}.` : 'No cell number, so no SMS reminders. Add it in Settings → Outside repairers.'}</div></div>
       <div class="row" style="flex-wrap:nowrap"><button class="btn" id="j-out-edit">Edit / SMS</button><button class="btn" id="j-back">Back in the shop</button></div></div>` : ''}
     ${!collected ? `<div class="card" style="margin-bottom:18px"><div class="row">
       <label class="field" style="min-width:220px;flex:1">Technician<select id="j-tech"><option value="">Not assigned</option></select></label>
-      <label class="field" style="min-width:220px;flex:1">Sent out to <span class="hint">staff only</span><select id="j-out">
-        <option value="">Not sent out (in the shop)</option>
+      <label class="field" style="min-width:220px;flex:1">Out for delivery to <span class="hint">staff only</span><select id="j-out">
+        <option value="">Not out (in the shop)</option>
         ${repairers.map(r => `<option value="${esc(r.name)}" ${r.name === job.sentTo ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
         <option value="__other">Someone else…</option></select></label>
       <label class="check"><input type="checkbox" id="j-urgent" ${job.urgent ? 'checked' : ''}> Urgent</label>
@@ -310,7 +310,7 @@ export async function renderJob(view, id) {
   const sendOutModal = pick => {
     const other = !pick;
     const smsOn = shopSettings.repairerSms !== false;
-    const m = modal(`<h2>${other ? 'Sent out to someone else' : `Send ${esc(job.jobNo)} to ${esc(pick.name)}`}</h2>
+    const m = modal(`<h2>${other ? 'Out for delivery to someone else' : `Send ${esc(job.jobNo)} to ${esc(pick.name)}`}</h2>
       ${other ? `<label class="field">Who has it? <span class="hint">name and company</span><input id="so-name" maxlength="80" placeholder="e.g. Sipho (Fix-It Lab) – iPhone boards"></label>` : ''}
       <label class="field">Their cell number <span class="hint">${other ? 'optional: ' : ''}for the SMS and reminders</span><input id="so-phone" type="tel" maxlength="30" value="${esc(pick?.phone || '')}" placeholder="082 123 4567"></label>
       <label class="field">Short code in the SMS <span class="hint">device-fault-job, change it if you like (e.g. PS5-BEEPON-${esc(job.jobNo)})</span>
@@ -325,8 +325,8 @@ export async function renderJob(view, id) {
       const willSend = smsOn && repo.digits(phone).length >= 9;
       $('#so-text', m.el).textContent = text;
       $('#so-count', m.el).textContent = `SMS preview · ${text.length}/160 characters · 1 credit`;
-      $('#so-note', m.el).textContent = !smsOn ? 'Repairer SMS is switched off in Settings, so nothing is sent. The job is just marked as sent out.'
-        : !willSend ? 'No cell number, so no SMS. The job is just marked as sent out.'
+      $('#so-note', m.el).textContent = !smsOn ? 'Repairer SMS is switched off in Settings, so nothing is sent. The job is just marked as out for delivery.'
+        : !willSend ? 'No cell number, so no SMS. The job is just marked as out for delivery.'
         : `Sends this SMS now, then a reminder every ${Number(shopSettings.repairerRemindDays ?? 3) || '–'} days until it is back. The customer isn’t told.`;
       $('#so-ok', m.el).textContent = willSend ? 'Save and send SMS' : 'Save';
     };
@@ -338,8 +338,8 @@ export async function renderJob(view, id) {
       try {
         const r = await repo.sendOut(job, name(), $('#so-phone', m.el).value, $('#so-code', m.el).value);
         job = r.job; m.close();
-        toast(r.sms?.sent ? `Sent out to ${job.sentTo}. SMS sent to them.` : r.sms?.error ? `Sent out to ${job.sentTo}, but the SMS failed: ${r.sms.error}`
-          : `Sent out to ${job.sentTo}${r.sms?.skipped && r.sms.skipped !== 'No cell number' ? ` (no SMS: ${r.sms.skipped})` : ''}`, r.sms?.error ? 'error' : '');
+        toast(r.sms?.sent ? `Out for delivery to ${job.sentTo}. SMS sent to them.` : r.sms?.error ? `Out for delivery to ${job.sentTo}, but the SMS failed: ${r.sms.error}`
+          : `Out for delivery to ${job.sentTo}${r.sms?.skipped && r.sms.skipped !== 'No cell number' ? ` (no SMS: ${r.sms.skipped})` : ''}`, r.sms?.error ? 'error' : '');
         reload();
       } catch (e) { btn.disabled = false; toast(e.message, 'error'); }
     };

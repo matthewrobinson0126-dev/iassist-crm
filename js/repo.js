@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215230526';
-import { uid, now } from './ui.js?v=20261215230526';
+import { db, remote } from './db.js?v=20261215231148';
+import { uid, now } from './ui.js?v=20261215231148';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -422,11 +422,11 @@ const GSM7 = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%
 export const gsm = s => String(s ?? '').replace(/[–—−]/g, '-').replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...')
   .replace(/\s+/g, ' ').split('').filter(c => GSM7.includes(c)).join('');
 const fit1 = parts => { const p = parts.map(gsm).filter(Boolean); while (p.join(' ').length > 160 && p.length > 1) p.pop(); return p.join(' ').slice(0, 160); };
-export const repairerFirstName = to => String(to || '').split(/[\s(–-]/)[0] || 'there';
+export const repairerFirstName = to => (String(to || '').split(/[\s(–-]/)[0] || 'there').slice(0, 12);
 export const repairerSmsText = (s, to, code, days = 0) => {
   const contact = String(s.repairerContact || s.phone || 'iAssist').trim();
   return days ? fit1([`iAssist reminder: ${code} has been with you ${days} days.`, `Please update ${contact}: done, price or parts needed?`])
-    : fit1([`iAssist: Hi ${repairerFirstName(to)}, ${code} is with you from today.`, `Please send updates to ${contact}. Thanks!`]);
+    : fit1([`iAssist: Hi ${repairerFirstName(to)}, ${code} is out for delivery to you from today.`, `Please send updates to ${contact}. Thanks!`]);
 };
 export const cleanCode = c => gsm(c).replace(/\s+/g, '').slice(0, 40);
 
@@ -442,7 +442,7 @@ export async function sendOut(job, to, phone = '', code = '') {
   const sentCode = cleanCode(code);
   if (name === job.sentTo && cell === (job.sentPhone || '') && sentCode === (job.sentCode || '')) return { job };
   const next = await saveJob(job, { sentTo: name, sentPhone: cell || null, sentCode: sentCode || null, sentAt: now(), sentRemindedAt: null });
-  await logEvent(job, 'sentout', job.sentTo ? `Moved from ${job.sentTo} to ${name}` : `Sent out to ${name}`);
+  await logEvent(job, 'sentout', job.sentTo ? `Moved from ${job.sentTo} to ${name}` : `Out for delivery to ${name}`);
   const sms = cell && !job.demo ? await notify(next, 'sentout') : { skipped: cell ? 'Demo job' : 'No cell number' };
   return { job: next, sms };
 }
