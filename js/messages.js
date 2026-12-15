@@ -1,6 +1,6 @@
 // Ready-made WhatsApp messages. Staff can edit before sending.
-import * as repo from './repo.js?v=20261215231704';
-import { esc, firstName, money, modal, toast } from './ui.js?v=20261215231704';
+import * as repo from './repo.js?v=20261215232236';
+import { esc, firstName, money, modal, toast } from './ui.js?v=20261215232236';
 
 const trackLine = j => (repo.auth.cloud && j.trackToken ? `\nTrack your repair: ${repo.trackUrl(j)}` : '');
 

@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215231704';
-import { uid, now } from './ui.js?v=20261215231704';
+import { db, remote } from './db.js?v=20261215232236';
+import { uid, now } from './ui.js?v=20261215232236';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -423,9 +423,10 @@ export const gsm = s => String(s ?? '').replace(/[–—−]/g, '-').replace(/[�
   .replace(/\s+/g, ' ').split('').filter(c => GSM7.includes(c)).join('');
 const fit1 = parts => { const p = parts.map(gsm).filter(Boolean); while (p.join(' ').length > 160 && p.length > 1) p.pop(); return p.join(' ').slice(0, 160); };
 export const repairerFirstName = to => (String(to || '').split(/[\s(–-]/)[0] || 'there').slice(0, 12);
-export const repairerSmsText = (s, to, code, days = 0) => {
+export const repairerSmsText = (s, to, code, days = 0, stage = 'received') => {
   const contact = String(s.repairerContact || s.phone || 'iAssist').trim();
-  return days ? fit1([`iAssist reminder: ${code} has been with you ${days} days.`, `Please update ${contact}: done, price or parts needed?`])
+  return days ? fit1([`iAssist reminder: ${code} has been with you ${days} days.`, stage === 'progress'
+      ? `Please update ${contact}: done, price or parts needed?` : `Please send feedback (fault and price) to ${contact}.`])
     : fit1([`iAssist: Hi ${repairerFirstName(to)}, ${code} is out for delivery to you from today.`, `Please send updates to ${contact}. Thanks!`]);
 };
 export const cleanCode = c => gsm(c).replace(/\s+/g, '').slice(0, 40);
@@ -441,15 +442,36 @@ export async function sendOut(job, to, phone = '', code = '') {
   if (cell.length > 30) throw new Error('That cell number is too long.');
   const sentCode = cleanCode(code);
   if (name === job.sentTo && cell === (job.sentPhone || '') && sentCode === (job.sentCode || '')) return { job };
-  const next = await saveJob(job, { sentTo: name, sentPhone: cell || null, sentCode: sentCode || null, sentAt: now(), sentRemindedAt: null });
+  const moved = name !== job.sentTo;
+  const next = await saveJob(job, { sentTo: name, sentPhone: cell || null, sentCode: sentCode || null,
+    ...(moved ? { sentAt: now(), sentStage: 'delivery' } : {}), sentRemindedAt: null });
   await logEvent(job, 'sentout', job.sentTo ? `Moved from ${job.sentTo} to ${name}` : `Out for delivery to ${name}`);
   const sms = cell && !job.demo ? await notify(next, 'sentout') : { skipped: cell ? 'Demo job' : 'No cell number' };
   return { job: next, sms };
 }
+// Where the device is at the outside repairer. "Out for delivery" counts as "Received" from the next day
+// (the 10:30 run also saves that). "Done" stops the reminders.
+export const SENT_STAGES = [
+  { id: 'delivery', label: 'Out for delivery' }, { id: 'received', label: 'Received – waiting feedback' },
+  { id: 'progress', label: 'In progress' }, { id: 'done', label: 'Done – ready to fetch' }];
+const sastDate = d => new Date(new Date(d).getTime() + 2 * 3600000).toISOString().slice(0, 10);
+export const sentStage = j => !j?.sentTo ? null
+  : (!j.sentStage || j.sentStage === 'delivery') && j.sentAt && sastDate(j.sentAt) < sastDate(Date.now()) ? 'received' : (j.sentStage || 'delivery');
+export const sentStageLabel = j => SENT_STAGES.find(s => s.id === sentStage(j))?.label || '';
+export async function setSentStage(job, stage) {
+  requireUser();
+  if (!job.sentTo || !SENT_STAGES.some(s => s.id === stage)) throw new Error('Choose a status.');
+  const was = sentStage(job);
+  if (stage === was) return job;
+  // A new status means you just heard from them, so the reminder clock starts again.
+  const next = await saveJob(job, { sentStage: stage, sentRemindedAt: now() });
+  await logEvent(job, 'sentout', `${job.sentTo}: ${SENT_STAGES.find(s => s.id === was)?.label} → ${SENT_STAGES.find(s => s.id === stage).label}`);
+  return next;
+}
 export async function backInShop(job) {
   requireUser();
   if (!job.sentTo) return job;
-  const next = await saveJob(job, { sentTo: null, sentPhone: null, sentCode: null, sentAt: null, sentRemindedAt: null });
+  const next = await saveJob(job, { sentTo: null, sentPhone: null, sentCode: null, sentStage: null, sentAt: null, sentRemindedAt: null });
   await logEvent(job, 'sentout', `Back in the shop from ${job.sentTo}`);
   return next;
 }

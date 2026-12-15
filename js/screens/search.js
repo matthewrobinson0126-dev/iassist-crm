@@ -1,6 +1,6 @@
 // "Search job" (yellow top button): one box that finds any job, open or finished, and customers.
-import * as repo from '../repo.js?v=20261215231704';
-import { esc, fmtDate, modal } from '../ui.js?v=20261215231704';
+import * as repo from '../repo.js?v=20261215232236';
+import { esc, fmtDate, modal } from '../ui.js?v=20261215232236';
 
 export async function openSearch(go) {
   const m = modal(`
@@ -20,7 +20,7 @@ export async function openSearch(go) {
     if (my !== n) return;   // a newer search has started
     res.innerHTML = (hits.length ? `<h3 style="margin:4px 0">Jobs (${hits.length}${hits.length === 30 ? '+' : ''})</h3>` + hits.map(j => `
       <button class="list-row" data-go="job-${j.id}">
-        <span class="grow"><b class="mono">${esc(j.jobNo)}</b> · <b>${esc(j.customerName)}</b> · ${esc(j.model)}${j.sentTo && !repo.isClosed(j) ? ` · <span class="out-tag" style="margin:0">Out for delivery: ${esc(j.sentTo.split(' – ')[0])}</span>` : ''}
+        <span class="grow"><b class="mono">${esc(j.jobNo)}</b> · <b>${esc(j.customerName)}</b> · ${esc(j.model)}${j.sentTo && !repo.isClosed(j) ? ` · <span class="out-tag" style="margin:0">${esc(j.sentTo.split(' – ')[0])}: ${esc(repo.sentStageLabel(j))}</span>` : ''}
           <div class="muted">${esc(j.customerPhone || '')} · booked ${fmtDate(j.createdAt)}${j.outcome ? ' · ' + esc(repo.outcomeLabel(j.outcome)) : ''}</div></span>
         <span class="pill" style="--sc:var(--s-${j.status})">${esc(repo.statusLabel(j.status))}</span></button>`).join('') : '')
       + (custs.length ? `<h3 style="margin:10px 0 4px">Customers</h3>` + custs.map(c => `

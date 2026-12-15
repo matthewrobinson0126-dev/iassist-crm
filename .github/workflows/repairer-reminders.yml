@@ -1,11 +1,11 @@
-# Outside repairer reminders: 10:30 SAST, Monday to Saturday. SMSes Molan / Ryan / Hicham / Brandon about devices
+# Outside repairer reminders: 10:30 SAST. SMS Monday to Saturday (no SMS on Sundays). SMSes Molan / Ryan / Hicham / Brandon about devices
 # still marked "Out for delivery" every N days (Settings). Customers are never told.
 # Needs the REMINDERS_KEY repository secret (same value as in Supabase).
 # Source of truth: My Drive/CRM/github/repairer-reminders.yml (publish.py copies it into the repo).
 name: Repairer reminders
 on:
   schedule:
-    - cron: "30 8 * * 1-6"   # 10:30 SAST, Mon-Sat (GitHub can start scheduled runs a few minutes late)
+    - cron: "30 8 * * *"   # 10:30 SAST daily: moves "Out for delivery" to "Received"; SMS Mon-Sat only (GitHub can run a few minutes late)
   workflow_dispatch:
 jobs:
   remind:

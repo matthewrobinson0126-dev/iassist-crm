@@ -366,3 +366,9 @@ td.neg { color: var(--danger); }
 .out-tag { display: inline-block; margin-top: 4px; font-size: .8rem; font-weight: 700; color: #1b1b1b; background: #f5a524; border-radius: 6px; padding: 2px 8px; }
 .sms-preview { background: rgba(127,127,127,.12); border-radius: 10px; padding: 10px 12px; font-size: .95rem; line-height: 1.4; }
 .sms-preview #so-text { margin-top: 4px; }
+
+.stage-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.stage-row .chip { border: 1px solid rgba(245,165,36,.6); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .88rem; cursor: pointer; }
+.stage-row .chip.on { background: #f5a524; color: #1b1b1b; font-weight: 700; border-color: #f5a524; }
+.out-tag.stage-progress { background: #4cc38a; }
+.out-tag.stage-done { background: #5aa9ff; }
