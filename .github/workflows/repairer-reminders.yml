@@ -1,0 +1,21 @@
+# Outside repairer reminders: 10:30 SAST, Monday to Saturday. SMSes Molan / Ryan / Hicham / Brandon about devices
+# still marked "Out for delivery" every N days (Settings). Customers are never told.
+# Needs the REMINDERS_KEY repository secret (same value as in Supabase).
+# Source of truth: My Drive/CRM/github/repairer-reminders.yml (publish.py copies it into the repo).
+name: Repairer reminders
+on:
+  schedule:
+    - cron: "30 8 * * 1-6"   # 10:30 SAST, Mon-Sat (GitHub can start scheduled runs a few minutes late)
+  workflow_dispatch:
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SMS repairers who are due a reminder
+        env:
+          KEY: ${{ secrets.REMINDERS_KEY }}
+        run: |
+          out=$(curl -s -w "\n%{http_code}" -X POST -H "Content-Type: application/json" -H "x-reminders-key: $KEY" \
+            -d '{"part":"repairers"}' https://ffoehufktdvmwkzxyqng.supabase.co/functions/v1/reminders)
+          echo "$out"
+          [ "$(echo "$out" | tail -1)" = "200" ]
