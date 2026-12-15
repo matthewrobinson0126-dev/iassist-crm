@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261215225534';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215225534';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215225534';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215225534';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215225534';
-import { startWarrantyJob } from './bookin.js?v=20261215225534';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215225534';
-import { openWhatsApp } from '../messages.js?v=20261215225534';
-import { go } from '../app.js?v=20261215225534';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215225534';
+import * as repo from '../repo.js?v=20261215225913';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215225913';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215225913';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215225913';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215225913';
+import { startWarrantyJob } from './bookin.js?v=20261215225913';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215225913';
+import { openWhatsApp } from '../messages.js?v=20261215225913';
+import { go } from '../app.js?v=20261215225913';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215225913';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -163,7 +163,7 @@ export async function renderJob(view, id) {
     </div>
     ${job.sentTo && !collected ? `<div class="card out-banner" style="margin-bottom:18px">
       <div><b>Sent out to ${esc(job.sentTo)}</b><div class="muted">Since ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div>
-      <div class="muted">${job.sentPhone ? `SMS to ${esc(job.sentPhone)}${remindDays > 0 ? `, reminded every ${remindDays} days${job.sentRemindedAt ? ` (last ${fmtDate(job.sentRemindedAt)})` : ''}` : ''}.` : 'No cell number, so no SMS reminders. Add it in Settings → Outside repairers.'}</div></div>
+      <div class="muted">${job.sentPhone && shopSettings.repairerSms === false ? `Cell ${esc(job.sentPhone)}. Repairer SMS is switched off in Settings, so no SMS goes out.` : job.sentPhone ? `SMS to ${esc(job.sentPhone)}${remindDays > 0 ? `, reminded every ${remindDays} days${job.sentRemindedAt ? ` (last ${fmtDate(job.sentRemindedAt)})` : ''}` : ''}.` : 'No cell number, so no SMS reminders. Add it in Settings → Outside repairers.'}</div></div>
       <button class="btn" id="j-back">Back in the shop</button></div>` : ''}
     ${!collected ? `<div class="card" style="margin-bottom:18px"><div class="row">
       <label class="field" style="min-width:220px;flex:1">Technician<select id="j-tech"><option value="">Not assigned</option></select></label>

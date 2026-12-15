@@ -1,7 +1,7 @@
 // Finished: every job that has been collected or closed, newest first, with search and filters.
-import * as repo from '../repo.js?v=20261215225534';
-import { $, $$, esc, fmtDate, money } from '../ui.js?v=20261215225534';
-import { go } from '../app.js?v=20261215225534';
+import * as repo from '../repo.js?v=20261215225913';
+import { $, $$, esc, fmtDate, money } from '../ui.js?v=20261215225913';
+import { go } from '../app.js?v=20261215225913';
 
 const KINDS = [
   { id: 'all', label: 'All', test: () => true },
