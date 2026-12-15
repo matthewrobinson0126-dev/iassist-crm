@@ -1,10 +1,10 @@
 // Book a device in, step by step. The draft survives switching screens until it is booked or cleared.
-import * as repo from '../repo.js?v=20261209224916';
-import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261209224916';
-import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261209224916';
-import { printJobCard, printLabel } from '../print.js?v=20261209224916';
-import { openWhatsApp } from '../messages.js?v=20261209224916';
-import { go } from '../app.js?v=20261209224916';
+import * as repo from '../repo.js?v=20261215224054';
+import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261215224054';
+import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261215224054';
+import { printJobCard, printLabel } from '../print.js?v=20261215224054';
+import { openWhatsApp } from '../messages.js?v=20261215224054';
+import { go } from '../app.js?v=20261215224054';
 
 const STEPS = ['Customer', 'Device', 'Fault', 'Condition', 'Quote', 'Sign'];
 let draft = null;
@@ -80,7 +80,7 @@ function draw(view) {
       ${draft.jobType === 'insurance'
         ? '<div class="mode-banner ins"><span>DAMAGE REPORT BOOK-IN (INSURANCE)</span></div>'
         : '<div class="mode-banner"><span>REPAIR BOOK-IN</span></div>'}
-      <div class="page-head"><h1>${draft.jobType === 'insurance' ? 'Book in a device for an insurance report' : 'Book in a device'}</h1>${draft.quoteNo ? `<span class="tag">From quote ${esc(draft.quoteNo)}</span>` : ''}<span class="spacer"></span>
+      <div class="page-head"><h1>${draft.jobType === 'insurance' ? 'Book in a device for an insurance report' : 'Book in a device'}</h1>${draft.quoteNo ? `<span class="tag">From quote ${esc(draft.quoteNo)}</span>` : ''}${draft.sameVisitAs ? `<span class="tag">2nd device, same visit as ${esc(draft.sameVisitAs)}</span>` : ''}<span class="spacer"></span>
         ${draft.step === 0 ? '<button class="btn small primary" id="to-customer">Hand to customer</button>' : ''}
         <button class="btn small ghost" id="restart">Start over</button></div>
       <ol class="steps">${STEPS.map((s, i) => {
@@ -137,10 +137,14 @@ async function next(view) {
   const btn = $('#next', view);
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const job = await repo.createJob({ ...draft, signature: draft.customerSignature || await pad.toBlob() });
+    const signature = draft.customerSignature || await pad.toBlob();
+    const job = await repo.createJob({ ...draft, signature });
     draft.photos.forEach(p => URL.revokeObjectURL(p.url));
+    // Kept so a second device for the same customer doesn't need their details, terms and signature again.
+    const carry = { jobType: draft.jobType, contactPref: draft.contactPref, referral: draft.referral, signature,
+      accepted: draft.accepted, acceptedImportant: draft.acceptedImportant, technicianId: draft.technicianId, technicianName: draft.technicianName };
     draft = null;
-    done(view, job);
+    done(view, job, carry);
   } catch (ex) {
     err.textContent = ex.message; err.hidden = false;
     btn.disabled = false; btn.textContent = 'Book in device';
@@ -636,13 +640,15 @@ const STEP_CHECKS = [
 ];
 
 // ───────────── Booked! ─────────────
-function done(view, job) {
+function done(view, job, carry = null) {
   view.innerHTML = `
     <div class="card done-card">
       <span class="muted">Booked in</span>
       <div class="job-no-big">${esc(job.jobNo)}</div>
       <div><b>${esc(job.customerName)}</b> · ${esc(job.model)}</div>
       <p class="muted" style="margin:0">Stick a label on the device (and bag), or print the job card.</p>
+      ${carry ? `<button class="btn big" id="d-same" style="background:#f5c518;color:#1b1b1b;border-color:transparent;font-weight:700">+ Another device for ${esc(job.customerName.split(' ')[0])}</button>
+      <p class="muted" style="margin:-4px 0 0;font-size:.85rem">Same customer, terms and signature. You only add the device, fault and condition.</p>` : ''}
       <div class="row" style="justify-content:center">
         <button class="btn primary big" id="d-label">Print label</button>
         <button class="btn big" id="d-print">Print job card</button>
@@ -656,5 +662,16 @@ function done(view, job) {
   $('#d-wa', view).onclick = () => openWhatsApp(job);
   $('#d-open', view).onclick = () => go('job-' + job.id);
   $('#d-new', view).onclick = () => { draft = job.jobType === 'insurance' ? newInsuranceDraft() : newDraft(); draw(view); };
+  $('#d-same', view)?.addEventListener('click', async () => {
+    const customer = await repo.getCustomer(job.customerId);
+    draft = { ...(carry.jobType === 'insurance' ? newInsuranceDraft() : newDraft()), customer,
+      contactPref: carry.contactPref, referral: carry.referral || 'Returning customer', customerSignature: carry.signature,
+      accepted: carry.accepted, acceptedImportant: carry.acceptedImportant,
+      technicianId: carry.technicianId, technicianName: carry.technicianName,
+      sameVisitAs: job.jobNo, internalNotes: `Booked in on the same visit as ${job.jobNo}.`, step: 1, maxStep: 1 };
+    draw(view);
+    window.scrollTo(0, 0);
+    toast(`Second device for ${customer?.name || job.customerName}: choose the device`);
+  });
   toast(`${job.jobNo} booked in`);
 }
