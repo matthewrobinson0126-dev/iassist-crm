@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215232236';
-import { uid, now } from './ui.js?v=20261215232236';
+import { db, remote } from './db.js?v=20261215232533';
+import { uid, now } from './ui.js?v=20261215232533';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -429,6 +429,10 @@ export const repairerSmsText = (s, to, code, days = 0, stage = 'received') => {
       ? `Please update ${contact}: done, price or parts needed?` : `Please send feedback (fault and price) to ${contact}.`])
     : fit1([`iAssist: Hi ${repairerFirstName(to)}, ${code} is out for delivery to you from today.`, `Please send updates to ${contact}. Thanks!`]);
 };
+export const repairerInvoiceSms = (s, to, code) => {
+  const contact = String(s.repairerContact || s.phone || 'iAssist').trim();
+  return fit1([`iAssist: Thanks ${repairerFirstName(to)}, we collected ${code}.`, `Please send your invoice for payment to ${contact}.`]);
+};
 export const cleanCode = c => gsm(c).replace(/\s+/g, '').slice(0, 40);
 
 // Sends the job out, then SMSes the repairer (never the customer) if there is a cell number.
@@ -450,10 +454,10 @@ export async function sendOut(job, to, phone = '', code = '') {
   return { job: next, sms };
 }
 // Where the device is at the outside repairer. "Out for delivery" counts as "Received" from the next day
-// (the 10:30 run also saves that). "Done" stops the reminders.
+// (the 10:30 run also saves that). "Collected" (id done) SMSes them for their invoice, then the reminders stop.
 export const SENT_STAGES = [
   { id: 'delivery', label: 'Out for delivery' }, { id: 'received', label: 'Received – waiting feedback' },
-  { id: 'progress', label: 'In progress' }, { id: 'done', label: 'Done – ready to fetch' }];
+  { id: 'progress', label: 'In progress' }, { id: 'done', label: 'Collected' }];
 const sastDate = d => new Date(new Date(d).getTime() + 2 * 3600000).toISOString().slice(0, 10);
 export const sentStage = j => !j?.sentTo ? null
   : (!j.sentStage || j.sentStage === 'delivery') && j.sentAt && sastDate(j.sentAt) < sastDate(Date.now()) ? 'received' : (j.sentStage || 'delivery');
@@ -466,6 +470,8 @@ export async function setSentStage(job, stage) {
   // A new status means you just heard from them, so the reminder clock starts again.
   const next = await saveJob(job, { sentStage: stage, sentRemindedAt: now() });
   await logEvent(job, 'sentout', `${job.sentTo}: ${SENT_STAGES.find(s => s.id === was)?.label} → ${SENT_STAGES.find(s => s.id === stage).label}`);
+  // Collected from the repairer: one SMS asking for their invoice. No more reminders after this.
+  if (stage === 'done' && job.sentPhone) next.sms = job.demo ? { skipped: 'Demo job' } : await notify(next, 'sentdone');
   return next;
 }
 export async function backInShop(job) {
