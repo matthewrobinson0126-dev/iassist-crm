@@ -1,7 +1,9 @@
 // Device types, model suggestions and common faults.
 // Models are suggestions only — staff can always type any model.
 const PHONE_FAULTS = ['Screen', 'Battery', 'Charging port', 'Back glass', 'Camera', 'Face ID / Touch ID',
-  'Speaker / mic', 'Buttons', 'Water damage', 'No power', 'Software', 'Signal / SIM'];
+  'Speaker / mic', 'Buttons', 'Water damage', 'No power', 'Software', 'Signal / SIM',
+  // Board level (what Molan at MTC fixes)
+  'Baseband', 'Wi-Fi', 'Rebooting', 'Overheating', 'No sound', 'NAND', 'iTunes error'];
 const TABLET_FAULTS = ['Screen', 'Battery', 'Charging port', 'Camera', 'Face ID / Touch ID', 'Speaker / mic',
   'Buttons', 'Water damage', 'No power', 'Software', 'Bent frame'];
 const WATCH_FAULTS = ['Screen', 'Glass only', 'Battery', 'Back glass', 'Digital Crown', 'Buttons', 'Charging',
@@ -184,6 +186,7 @@ export const FAULT_CODES = {
   'Data recovery': 'DATA', 'Storage / upgrade': 'SSD', 'Ports': 'PORTS', 'Wi-Fi / Bluetooth': 'WIFI', 'HDMI port': 'HDMI',
   'Overheating': 'HOT', 'Disc drive': 'DISC', 'Storage / HDD': 'HDD', 'Controller drift': 'DRIFT', 'Blue light / no picture': 'BLOD',
   'Fan noise': 'FAN', 'Joy-Con drift': 'DRIFT', 'Game card reader': 'CARD', 'Dock / HDMI': 'HDMI',
+  'Baseband': 'B/B', 'Rebooting': 'REBOOT', 'No sound': 'N/S', 'NAND': 'NAND', 'iTunes error': 'ITUNES',
 };
 const squash = s => String(s || '').replace(/[^A-Za-z0-9+]/g, '');
 export function shortModel(model) {
