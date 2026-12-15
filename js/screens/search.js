@@ -1,6 +1,6 @@
 // "Search job" (yellow top button): one box that finds any job, open or finished, and customers.
-import * as repo from '../repo.js?v=20261215224428';
-import { esc, fmtDate, modal } from '../ui.js?v=20261215224428';
+import * as repo from '../repo.js?v=20261215224944';
+import { esc, fmtDate, modal } from '../ui.js?v=20261215224944';
 
 export async function openSearch(go) {
   const m = modal(`
@@ -14,13 +14,13 @@ export async function openSearch(go) {
     const my = ++n;
     const q = input.value.trim().toLowerCase(), qd = repo.digits(q);
     if (q.length < 2) { res.innerHTML = '<p class="muted" style="margin:0">Start typing…</p>'; return; }
-    const hits = jobs.filter(j => [j.jobNo, j.customerName, j.model, j.serial, j.reportNo].some(v => (v || '').toLowerCase().includes(q))
+    const hits = jobs.filter(j => [j.jobNo, j.customerName, j.model, j.serial, j.reportNo, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
       || (qd.length >= 3 && repo.digits(j.customerPhone).includes(qd))).slice(0, 30);
     const custs = (await repo.searchCustomers(q)).slice(0, 8);
     if (my !== n) return;   // a newer search has started
     res.innerHTML = (hits.length ? `<h3 style="margin:4px 0">Jobs (${hits.length}${hits.length === 30 ? '+' : ''})</h3>` + hits.map(j => `
       <button class="list-row" data-go="job-${j.id}">
-        <span class="grow"><b class="mono">${esc(j.jobNo)}</b> · <b>${esc(j.customerName)}</b> · ${esc(j.model)}
+        <span class="grow"><b class="mono">${esc(j.jobNo)}</b> · <b>${esc(j.customerName)}</b> · ${esc(j.model)}${j.sentTo && !repo.isClosed(j) ? ` · <span class="out-tag" style="margin:0">Sent out: ${esc(j.sentTo.split(' – ')[0])}</span>` : ''}
           <div class="muted">${esc(j.customerPhone || '')} · booked ${fmtDate(j.createdAt)}${j.outcome ? ' · ' + esc(repo.outcomeLabel(j.outcome)) : ''}</div></span>
         <span class="pill" style="--sc:var(--s-${j.status})">${esc(repo.statusLabel(j.status))}</span></button>`).join('') : '')
       + (custs.length ? `<h3 style="margin:10px 0 4px">Customers</h3>` + custs.map(c => `

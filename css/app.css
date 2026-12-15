@@ -360,3 +360,7 @@ td.neg { color: var(--danger); }
 .mode-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .mode-banner span { flex: 1; }
 .mode-banner .btn { letter-spacing: normal; font-weight: 600; background: rgba(255,255,255,.92); color: #1b1b1b; border-color: transparent; }
+
+/* Device sent to an outside repairer (staff only) */
+.out-banner { display: flex; align-items: center; gap: 16px; justify-content: space-between; border-left: 5px solid #f5a524; background: rgba(245,165,36,.10); }
+.out-tag { display: inline-block; margin-top: 4px; font-size: .8rem; font-weight: 700; color: #1b1b1b; background: #f5a524; border-radius: 6px; padding: 2px 8px; }

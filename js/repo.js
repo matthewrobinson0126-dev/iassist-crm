@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215224428';
-import { uid, now } from './ui.js?v=20261215224428';
+import { db, remote } from './db.js?v=20261215224944';
+import { uid, now } from './ui.js?v=20261215224944';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -404,6 +404,27 @@ export async function assignTech(job, staffId) {
   const staff = staffId ? (await listStaff()).find(s => s.id === staffId) : null;
   const next = await saveJob(job, { technicianId: staff?.id || null, technicianName: staff?.name || '' });
   await logEvent(job, 'assign', staff ? `Assigned to ${staff.name}` : 'Unassigned');
+  return next;
+}
+
+// Outside repairers (staff only: the customer is never emailed or shown this).
+export const DEFAULT_REPAIRERS = ['Molan (MTC) – motherboards', 'Ryan (Console Lab) – consoles', 'Hicham – laptops'];
+export const repairerList = s => [...(Array.isArray(s?.repairers) && s.repairers.length ? s.repairers : DEFAULT_REPAIRERS)];
+export async function sendOut(job, to) {
+  requireUser();
+  const name = String(to || '').trim();
+  if (!name) throw new Error('Choose who it is going to.');
+  if (name.length > 80) throw new Error('Keep the name under 80 characters.');
+  if (name === job.sentTo) return job;
+  const next = await saveJob(job, { sentTo: name, sentAt: now() });
+  await logEvent(job, 'sentout', job.sentTo ? `Moved from ${job.sentTo} to ${name}` : `Sent out to ${name}`);
+  return next;
+}
+export async function backInShop(job) {
+  requireUser();
+  if (!job.sentTo) return job;
+  const next = await saveJob(job, { sentTo: null, sentAt: null });
+  await logEvent(job, 'sentout', `Back in the shop from ${job.sentTo}`);
   return next;
 }
 

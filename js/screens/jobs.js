@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261215224428';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215224428';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215224428';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215224428';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215224428';
-import { startWarrantyJob } from './bookin.js?v=20261215224428';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215224428';
-import { openWhatsApp } from '../messages.js?v=20261215224428';
-import { go } from '../app.js?v=20261215224428';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215224428';
+import * as repo from '../repo.js?v=20261215224944';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215224944';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215224944';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215224944';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215224944';
+import { startWarrantyJob } from './bookin.js?v=20261215224944';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215224944';
+import { openWhatsApp } from '../messages.js?v=20261215224944';
+import { go } from '../app.js?v=20261215224944';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215224944';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -21,6 +21,7 @@ const FILTERS = [
   { id: 'urgent', label: 'Urgent', test: j => j.urgent },
   { id: 'late', label: 'Late', test: isLate },
   { id: 'unassigned', label: 'Not assigned', test: j => !j.technicianId },
+  { id: 'sentout', label: 'Sent out', test: j => !!j.sentTo },
   { id: 'warranty', label: 'Warranty', test: j => j.jobType === 'warranty' },
 ];
 
@@ -85,7 +86,7 @@ export async function renderJobs(view) {
     const open = jobs.filter(j => !repo.isClosed(j));
     $('#filters', view).innerHTML = FILTERS.map(f => `<button class="chip ${f.id === filter.id ? 'on' : ''}" data-f="${f.id}">${esc(f.label)} <span class="num">${open.filter(f.test).length}</span></button>`).join('');
     $$('[data-f]', view).forEach(b => b.onclick = () => { boardState.filter = b.dataset.f; draw(); });
-    const match = j => filter.test(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName].some(v => (v || '').toLowerCase().includes(q))
+    const match = j => filter.test(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
       || (qd.length >= 3 && repo.digits(j.customerPhone).includes(qd)));
     const cols = STATUSES.filter(s => !['collected', 'closed'].includes(s.id) || boardState.showCollected);
     $('#board', view).innerHTML = cols.map(s => {
@@ -117,6 +118,7 @@ function card(j) {
     <div class="dev">${esc(j.model)}</div>
     <div class="muted" style="font-size:.85rem">${esc((j.faults || []).join(', ') || j.faultNotes || '')}</div>
     <div class="muted" style="font-size:.82rem">${j.technicianName ? `Tech: ${esc(j.technicianName)}` : 'Not assigned'}</div>
+    ${j.sentTo && !repo.isClosed(j) ? `<div class="out-tag">Sent out: ${esc(j.sentTo.split(' – ')[0])}</div>` : ''}
     ${late ? `<div class="flag">Past ready date (${fmtDate(j.dueDate)})</div>` : ''}
   </button>`;
 }
@@ -133,6 +135,8 @@ export async function renderJob(view, id) {
   const collected = repo.isClosed(job);
   const visit = job.visitId ? await repo.visitJobs(job) : [job];
   const others = visit.filter(j => j.id !== job.id);
+  const repairers = repo.repairerList(await repo.getSettings());
+  if (job.sentTo && !repairers.includes(job.sentTo)) repairers.push(job.sentTo);
   const list = a => a && a.length ? `<div class="tag-list">${a.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : '—';
 
   view.innerHTML = `
@@ -155,8 +159,15 @@ export async function renderJob(view, id) {
       ${job.status === 'collected' && (job.outcome || 'repaired') === 'repaired' ? '<button class="btn" id="j-warranty">Warranty return</button>' : ''}
       ${!collected ? `<button class="btn" id="j-close">Close job</button><button class="btn ${['ready', 'unfixed'].includes(job.status) ? 'primary' : ''}" id="j-hand">Hand back</button>` : ''}
     </div>
+    ${job.sentTo && !collected ? `<div class="card out-banner" style="margin-bottom:18px">
+      <div><b>Sent out to ${esc(job.sentTo)}</b><div class="muted">Since ${fmtDate(job.sentAt)} (${ageText(job.sentAt)}). Staff only: the customer isn’t told.</div></div>
+      <button class="btn" id="j-back">Back in the shop</button></div>` : ''}
     ${!collected ? `<div class="card" style="margin-bottom:18px"><div class="row">
       <label class="field" style="min-width:220px;flex:1">Technician<select id="j-tech"><option value="">Not assigned</option></select></label>
+      <label class="field" style="min-width:220px;flex:1">Sent out to <span class="hint">staff only</span><select id="j-out">
+        <option value="">Not sent out (in the shop)</option>
+        ${repairers.map(r => `<option ${r === job.sentTo ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+        <option value="__other">Someone else…</option></select></label>
       <label class="check"><input type="checkbox" id="j-urgent" ${job.urgent ? 'checked' : ''}> Urgent</label>
     </div></div>` : ''}
     ${!collected ? `<div class="card stack" style="margin-bottom:18px"><h2 style="margin:0">Move to</h2>
@@ -291,6 +302,24 @@ export async function renderJob(view, id) {
     });
     techSel.onchange = async () => { job = await repo.assignTech(job, techSel.value); toast(job.technicianName ? `Assigned to ${job.technicianName}` : 'Unassigned'); reload(); };
   }
+  const outSel = $('#j-out', view);
+  if (outSel) outSel.onchange = async () => {
+    try {
+      if (!outSel.value) { job = await repo.backInShop(job); toast('Back in the shop'); return reload(); }
+      if (outSel.value !== '__other') { job = await repo.sendOut(job, outSel.value); toast(`Sent out to ${job.sentTo}`); return reload(); }
+      const m = modal(`<h2>Sent out to someone else</h2>
+        <label class="field">Who has it? <span class="hint">name and company</span><input id="so-name" maxlength="80" placeholder="e.g. Sipho (Fix-It Lab) – iPhone boards"></label>
+        <p class="muted" style="margin:0">Only staff see this. Add regulars in Settings so they show in the list.</p>
+        <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="so-ok">Save</button></div>`);
+      m.el.querySelector('[data-close]').addEventListener('click', () => { outSel.value = job.sentTo || ''; });
+      $('#so-name', m.el).focus();
+      $('#so-ok', m.el).onclick = async () => {
+        try { job = await repo.sendOut(job, $('#so-name', m.el).value); m.close(); toast(`Sent out to ${job.sentTo}`); reload(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    } catch (e) { toast(e.message, 'error'); outSel.value = job.sentTo || ''; }
+  };
+  $('#j-back', view)?.addEventListener('click', async () => { job = await repo.backInShop(job); toast('Back in the shop'); reload(); });
   $('#j-urgent', view)?.addEventListener('change', async e => { job = await repo.setUrgent(job, e.target.checked); reload(); });
   $$('[data-rm-line]', view).forEach(b => b.onclick = async () => {
     job = await repo.removeLine(job, Number(b.dataset.rmLine)); reload();
