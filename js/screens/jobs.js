@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261215224054';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215224054';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215224054';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215224054';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215224054';
-import { startWarrantyJob } from './bookin.js?v=20261215224054';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215224054';
-import { openWhatsApp } from '../messages.js?v=20261215224054';
-import { go } from '../app.js?v=20261215224054';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215224054';
+import * as repo from '../repo.js?v=20261215224428';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261215224428';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261215224428';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261215224428';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261215224428';
+import { startWarrantyJob } from './bookin.js?v=20261215224428';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261215224428';
+import { openWhatsApp } from '../messages.js?v=20261215224428';
+import { go } from '../app.js?v=20261215224428';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261215224428';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all' };
@@ -131,6 +131,8 @@ export async function renderJob(view, id) {
   const photoUrls = await Promise.all(photos.map(p => repo.fileUrl(p.fileId)));
   const sigIn = await repo.fileUrl(job.signatureIn), sigOut = await repo.fileUrl(job.signatureOut);
   const collected = repo.isClosed(job);
+  const visit = job.visitId ? await repo.visitJobs(job) : [job];
+  const others = visit.filter(j => j.id !== job.id);
   const list = a => a && a.length ? `<div class="tag-list">${a.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : '—';
 
   view.innerHTML = `
@@ -141,12 +143,14 @@ export async function renderJob(view, id) {
       ${job.outcome ? `<span class="tag">${esc(repo.outcomeLabel(job.outcome))}</span>` : ''}
       ${job.urgent ? '<span class="tag hot">Urgent</span>' : ''}
       ${job.jobType && job.jobType !== 'paid' ? `<span class="tag">${esc(jobTypeLabel(job.jobType))}${job.warrantyOf ? ` for <a href="#job-${job.warrantyOf}">${esc(job.warrantyOfNo || 'original job')}</a>` : ''}</span>` : ''}
+      ${others.length ? `<span class="tag">Same visit: ${others.map(j => `<a href="#job-${j.id}">${esc(j.jobNo)}</a>`).join(', ')}</span>` : ''}
       <span class="muted">in for ${ageText(job.createdAt)}</span>
       <span class="spacer"></span>
       <button class="btn" id="j-wa">WhatsApp</button>
       ${job.jobType === 'insurance' || job.reportNo || job.report ? `<button class="btn ${job.jobType === 'insurance' && !job.reportNo ? 'primary' : ''}" id="j-report">${job.reportNo ? `Report ${esc(job.reportNo)}` : job.report?.draft ? 'Finish damage report (draft)' : 'Damage report'}</button>` : ''}
       <button class="btn" id="j-label">Print label</button>
-      <button class="btn" id="j-print">Print job card</button>
+      <button class="btn" id="j-print">${others.length ? `Print job card (${visit.length} devices)` : 'Print job card'}</button>
+      ${others.length ? '<button class="btn" id="j-print-one">Job card, this device only</button>' : ''}
       ${job.status === 'ready' || (job.status === 'collected' && (job.outcome || 'repaired') === 'repaired') ? '<button class="btn" id="j-cert">Certificate of completion</button>' : ''}
       ${job.status === 'collected' && (job.outcome || 'repaired') === 'repaired' ? '<button class="btn" id="j-warranty">Warranty return</button>' : ''}
       ${!collected ? `<button class="btn" id="j-close">Close job</button><button class="btn ${['ready', 'unfixed'].includes(job.status) ? 'primary' : ''}" id="j-hand">Hand back</button>` : ''}
@@ -340,6 +344,7 @@ export async function renderJob(view, id) {
   });
   $('#j-wa', view).onclick = () => openWhatsApp(job);
   $('#j-print', view).onclick = () => printJobCard(job);
+  $('#j-print-one', view)?.addEventListener('click', () => printJobCard(job, { single: true }));
   $('#j-label', view).onclick = () => printLabel(job);
   $('#j-report', view)?.addEventListener('click', () => reportModal(job, photos, reload));
   $('#j-report-edit', view)?.addEventListener('click', () => reportModal(job, photos, reload));

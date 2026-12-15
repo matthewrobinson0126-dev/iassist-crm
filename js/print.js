@@ -1,7 +1,7 @@
 // Printable job card (AirPrint from the iPad's share/print dialog).
-import * as repo from './repo.js?v=20261215224054';
-import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261215224054';
-import { deviceType, collectionLabel } from './devices.js?v=20261215224054';
+import * as repo from './repo.js?v=20261215224428';
+import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261215224428';
+import { deviceType, collectionLabel } from './devices.js?v=20261215224428';
 
 // QR code as inline SVG (qrcode-generator library). Empty string if the library didn't load.
 export function qrSvg(text, cell = 3) {
@@ -85,54 +85,64 @@ export async function printReceipt(sale) {
   window.print();
 }
 
-export async function printJobCard(job) {
+// The job card. Devices booked in on the same visit print together on one card
+// (customer, terms and signature once, then each device). { single: true } prints just this job.
+export async function printJobCard(job, { single = false } = {}) {
   setPageSize('');
   const settings = await repo.getSettings();
-  const track = await trackingBlock(job);
-  const customer = await repo.getCustomer(job.customerId);
-  const sigIn = await repo.fileUrl(job.signatureIn);
-  const sigOut = await repo.fileUrl(job.signatureOut);
+  const jobs = single ? [job] : await repo.visitJobs(job);
+  const first = jobs[0];
+  const tracks = [];
+  for (const j of jobs) tracks.push(await trackingBlock(j));
+  const track = tracks.length > 1 ? `<div class="pc-qrs">${tracks.join('')}</div>` : tracks.join('');
+  const customer = await repo.getCustomer(first.customerId);
+  const sigIn = await repo.fileUrl(first.signatureIn);
+  const sigOut = jobs.length === 1 ? await repo.fileUrl(job.signatureOut) : null;
   const list = a => (a && a.length ? a.map(esc).join(', ') : '—');
+  const cells = j => `
+        <div><h3>Device</h3><dl>
+          <dt>Type</dt><dd>${esc(deviceType(j.deviceType)?.label || j.deviceType)}</dd>
+          <dt>Model</dt><dd>${esc(j.model)}${j.colour ? `, ${esc(j.colour)}` : ''}</dd>
+          <dt>IMEI / serial</dt><dd>${esc(j.serial || '—')}</dd>
+          <dt>Powers on</dt><dd>${esc(j.powersOn || '—')}</dd>
+        </dl></div>
+        <div><h3>Fault</h3><div>${list(j.faults)}</div>${j.faultNotes ? `<div>${esc(j.faultNotes)}</div>` : ''}</div>
+        <div><h3>Condition at book-in</h3><div>${list(j.damage)}</div>${(j.history || []).length ? `<div><b>History:</b> ${list(j.history)}</div>` : ''}${j.conditionNotes ? `<div>${esc(j.conditionNotes)}</div>` : ''}
+          <div><b>Accessories left:</b> ${list(j.accessories)}</div></div>
+        <div><h3>Quote</h3><dl>
+          <dt>Quote</dt><dd>${j.quote === null ? 'After assessment' : money(j.quote)}</dd>
+          ${j.deposit ? `<dt>Deposit</dt><dd>${money(j.deposit)}</dd>` : ''}
+          ${j.dueDate ? `<dt>Est. ready</dt><dd>${fmtDate(j.dueDate)}</dd>` : ''}
+          <dt>Return</dt><dd>${esc(collectionLabel(j.collection))}</dd>
+        </dl></div>
+        ${j.status === 'collected' ? `<div><h3>Collected</h3><dl>
+          <dt>Date</dt><dd>${fmtDateTime(j.collectedAt)}</dd>
+          <dt>Paid</dt><dd>${esc(j.paidMethod || '—')} ${j.paidAmount !== null && j.paidAmount !== undefined ? money(j.paidAmount) : ''}</dd>
+          ${j.warrantyUntil ? `<dt>Warranty to</dt><dd>${fmtDate(j.warrantyUntil)}</dd>` : ''}
+        </dl></div>` : ''}`;
+  const many = jobs.length > 1;
   $('#print-area').innerHTML = `
     <div class="pc">
       <div class="pc-head">
         <div><h1>${esc(settings.shopName)}</h1><div>${esc(settings.address)}</div>
           <div>${esc([settings.phone, settings.email].filter(Boolean).join(' · '))}</div></div>
-        <div><div class="pc-no">${esc(job.jobNo)}</div><div>Booked in ${fmtDateTime(job.createdAt)}</div>
-          <div>By ${esc(job.createdByName || '')}</div></div>
+        <div><div class="pc-no">${jobs.map(j => esc(j.jobNo)).join(' + ')}</div><div>Booked in ${fmtDateTime(first.createdAt)}</div>
+          <div>By ${esc(first.createdByName || '')}</div>${many ? `<div><b>${jobs.length} devices</b></div>` : ''}</div>
       </div>
       <div class="pc-grid">
         <div><h3>Customer</h3><dl>
-          <dt>Name</dt><dd>${esc(customer?.name || job.customerName)}</dd>
+          <dt>Name</dt><dd>${esc(customer?.name || first.customerName)}</dd>
           ${customer?.type === 'business' ? `<dt>Company</dt><dd>${esc(customer.companyName || '')}${customer.vatNumber ? ` · VAT ${esc(customer.vatNumber)}` : ''}</dd>` : ''}
-          <dt>Phone</dt><dd>${esc(customer?.phone || job.customerPhone)}</dd>
+          <dt>Phone</dt><dd>${esc(customer?.phone || first.customerPhone)}</dd>
           ${customer?.email ? `<dt>Email</dt><dd>${esc(customer.email)}</dd>` : ''}
         </dl></div>
-        <div><h3>Device</h3><dl>
-          <dt>Type</dt><dd>${esc(deviceType(job.deviceType)?.label || job.deviceType)}</dd>
-          <dt>Model</dt><dd>${esc(job.model)}${job.colour ? `, ${esc(job.colour)}` : ''}</dd>
-          <dt>IMEI / serial</dt><dd>${esc(job.serial || '—')}</dd>
-          <dt>Powers on</dt><dd>${esc(job.powersOn || '—')}</dd>
-        </dl></div>
-        <div><h3>Fault</h3><div>${list(job.faults)}</div>${job.faultNotes ? `<div>${esc(job.faultNotes)}</div>` : ''}</div>
-        <div><h3>Condition at book-in</h3><div>${list(job.damage)}</div>${(job.history || []).length ? `<div><b>History:</b> ${list(job.history)}</div>` : ''}${job.conditionNotes ? `<div>${esc(job.conditionNotes)}</div>` : ''}
-          <div><b>Accessories left:</b> ${list(job.accessories)}</div></div>
-        <div><h3>Quote</h3><dl>
-          <dt>Quote</dt><dd>${job.quote === null ? 'After assessment' : money(job.quote)}</dd>
-          ${job.deposit ? `<dt>Deposit</dt><dd>${money(job.deposit)}</dd>` : ''}
-          ${job.dueDate ? `<dt>Est. ready</dt><dd>${fmtDate(job.dueDate)}</dd>` : ''}
-          <dt>Return</dt><dd>${esc(collectionLabel(job.collection))}</dd>
-        </dl></div>
-        ${job.status === 'collected' ? `<div><h3>Collected</h3><dl>
-          <dt>Date</dt><dd>${fmtDateTime(job.collectedAt)}</dd>
-          <dt>Paid</dt><dd>${esc(job.paidMethod || '—')} ${job.paidAmount !== null && job.paidAmount !== undefined ? money(job.paidAmount) : ''}</dd>
-          ${job.warrantyUntil ? `<dt>Warranty to</dt><dd>${fmtDate(job.warrantyUntil)}</dd>` : ''}
-        </dl></div>` : ''}
+        ${many ? '' : cells(job)}
       </div>
+      ${many ? jobs.map(j => `<h2 class="pc-dev">${esc(j.jobNo)} · ${esc(j.model)}</h2><div class="pc-grid">${cells(j)}</div>`).join('') : ''}
       ${track}
-      <div class="pc-terms">${esc(job.termsText || settings.terms)}</div>
+      <div class="pc-terms">${esc(first.termsText || settings.terms)}</div>
       <div class="pc-sig">
-        <div>${sigIn ? `<img src="${sigIn}" alt="">` : ''}<div>Customer signature (book-in)</div></div>
+        <div>${sigIn ? `<img src="${sigIn}" alt="">` : ''}<div>Customer signature (book-in${many ? ', all devices above' : ''})</div></div>
         ${sigOut ? `<div><img src="${sigOut}" alt=""><div>Customer signature (collection)</div></div>` : ''}
       </div>
     </div>`;

@@ -1,10 +1,10 @@
 // Book a device in, step by step. The draft survives switching screens until it is booked or cleared.
-import * as repo from '../repo.js?v=20261215224054';
-import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261215224054';
-import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261215224054';
-import { printJobCard, printLabel } from '../print.js?v=20261215224054';
-import { openWhatsApp } from '../messages.js?v=20261215224054';
-import { go } from '../app.js?v=20261215224054';
+import * as repo from '../repo.js?v=20261215224428';
+import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261215224428';
+import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261215224428';
+import { printJobCard, printLabel } from '../print.js?v=20261215224428';
+import { openWhatsApp } from '../messages.js?v=20261215224428';
+import { go } from '../app.js?v=20261215224428';
 
 const STEPS = ['Customer', 'Device', 'Fault', 'Condition', 'Quote', 'Sign'];
 let draft = null;
@@ -651,7 +651,7 @@ function done(view, job, carry = null) {
       <p class="muted" style="margin:-4px 0 0;font-size:.85rem">Same customer, terms and signature. You only add the device, fault and condition.</p>` : ''}
       <div class="row" style="justify-content:center">
         <button class="btn primary big" id="d-label">Print label</button>
-        <button class="btn big" id="d-print">Print job card</button>
+        <button class="btn big" id="d-print">${job.visitId ? 'Print job card (all devices)' : 'Print job card'}</button>
         <button class="btn big" id="d-wa">WhatsApp the customer</button>
         <button class="btn big" id="d-open">Open job</button>
         <button class="btn big" id="d-new">Book in another</button>
@@ -664,11 +664,12 @@ function done(view, job, carry = null) {
   $('#d-new', view).onclick = () => { draft = job.jobType === 'insurance' ? newInsuranceDraft() : newDraft(); draw(view); };
   $('#d-same', view)?.addEventListener('click', async () => {
     const customer = await repo.getCustomer(job.customerId);
+    job = await repo.startVisit(job);
     draft = { ...(carry.jobType === 'insurance' ? newInsuranceDraft() : newDraft()), customer,
       contactPref: carry.contactPref, referral: carry.referral || 'Returning customer', customerSignature: carry.signature,
       accepted: carry.accepted, acceptedImportant: carry.acceptedImportant,
       technicianId: carry.technicianId, technicianName: carry.technicianName,
-      sameVisitAs: job.jobNo, internalNotes: `Booked in on the same visit as ${job.jobNo}.`, step: 1, maxStep: 1 };
+      sameVisitAs: job.jobNo, visitId: job.visitId, internalNotes: `Booked in on the same visit as ${job.jobNo}.`, step: 1, maxStep: 1 };
     draw(view);
     window.scrollTo(0, 0);
     toast(`Second device for ${customer?.name || job.customerName}: choose the device`);

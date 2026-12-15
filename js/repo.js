@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215224054';
-import { uid, now } from './ui.js?v=20261215224054';
+import { db, remote } from './db.js?v=20261215224428';
+import { uid, now } from './ui.js?v=20261215224428';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -354,7 +354,7 @@ export async function createJob(d, { demo = false } = {}) {
   let job = {
     // The cloud database hands out the job number itself (no two iPads can clash).
     id: uid(), jobNo: remote ? undefined : await nextJobNo(),
-    customerId: customer.id, customerName: customer.name, customerPhone: customer.phone,
+    customerId: customer.id, customerName: customer.name, customerPhone: customer.phone, visitId: d.visitId || null,
     deviceType: d.deviceType, model: d.model.trim(), colour: d.colour || '', serial: d.serial || '',
     powersOn: d.powersOn, faults: [...d.faults], faultNotes: d.faultNotes || '', history: [...(d.history || [])],
     damage: [...d.damage], conditionNotes: d.conditionNotes || '', accessories: [...d.accessories],
@@ -449,6 +449,18 @@ let pricesP = null;
 export function priceList() {
   pricesP ??= fetch('data/prices.json').then(r => r.json()).then(d => d.items || []).catch(() => []);
   return pricesP;
+}
+
+// Devices booked in on one visit share a visit id: the first job's id. Returns the first job, now marked.
+export async function startVisit(job) {
+  requireUser();
+  return job.visitId ? job : saveJob(job, { visitId: job.id });
+}
+// All jobs from the same visit (just this one when it was booked in alone), in job-number order.
+export async function visitJobs(job) {
+  if (!job.visitId) return [job];
+  const all = (await listJobs()).filter(j => j.visitId === job.visitId);
+  return all.length ? all.sort((a, b) => String(a.jobNo).localeCompare(String(b.jobNo))) : [job];
 }
 
 async function saveJob(job, patch) {
