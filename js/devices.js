@@ -5,9 +5,9 @@ const PHONE_FAULTS = ['Screen', 'Battery', 'Charging port', 'Back glass', 'Camer
   // Board level (what Molan at MTC fixes)
   'Baseband', 'Wi-Fi', 'Rebooting', 'Overheating', 'No sound', 'NAND', 'iTunes error'];
 const TABLET_FAULTS = ['Screen', 'Battery', 'Charging port', 'Camera', 'Face ID / Touch ID', 'Speaker / mic',
-  'Buttons', 'Water damage', 'No power', 'Software', 'Bent frame'];
+  'Buttons', 'Water damage', 'No power', 'Overheating', 'Software', 'Bent frame'];
 const WATCH_FAULTS = ['Screen', 'Glass only', 'Battery', 'Back glass', 'Digital Crown', 'Buttons', 'Charging',
-  'Speaker / mic', 'Water damage', 'Band', 'Software'];
+  'Speaker / mic', 'Water damage', 'Overheating', 'Band', 'Software'];
 const MAC_FAULTS = ['Screen', 'Battery', 'Keyboard', 'Trackpad', 'Charging / USB-C', 'Liquid damage', 'No power',
   'Slow / software', 'Logic board', 'Fan / overheating', 'Storage'];
 const LAPTOP_FAULTS = ['Screen', 'Battery', 'Keyboard', 'Trackpad', 'Charging port / DC jack', 'Hinge / housing', 'Liquid damage',
@@ -17,7 +17,7 @@ const DESKTOP_FAULTS =['No power', 'Screen', 'Slow / software', 'Storage / upgra
 const CONSOLE_FAULTS = ['Service', 'HDMI port', 'No power', 'Overheating', 'Disc drive', 'Storage / HDD', 'Controller drift',
   'Blue light / no picture', 'Software', 'Fan noise'];
 const SWITCH_FAULTS = ['Screen', 'Charging port', 'Joy-Con drift', 'Battery', 'No power', 'Game card reader',
-  'Dock / HDMI', 'Buttons', 'Software'];
+  'Dock / HDMI', 'Buttons', 'Overheating', 'Software'];
 
 export const DEVICE_TYPES = [
   { id: 'iphone', label: 'iPhone', faults: PHONE_FAULTS, passcode: true, models: [
