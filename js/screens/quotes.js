@@ -1,13 +1,13 @@
 // Quotes: list + quote page. A quote is linked to a booked-in job, or stands alone (phone / walk-in / business)
 // and becomes a job when the customer says yes. Customers accept or decline online through the emailed link.
-import * as repo from '../repo.js?v=20261221012606';
-import { $, $$, esc, money, fmtDate, fmtDateTime, toast, modal, confirmBox } from '../ui.js?v=20261221012606';
-import { DEVICE_TYPES, deviceType, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261221012606';
-import { printQuote, qrSvg } from '../print.js?v=20261221012606';
-import { whatsAppQuote } from '../messages.js?v=20261221012606';
-import { pickFromPriceList, editLineModal } from './jobs.js?v=20261221012606';
-import { startQuoteJob } from './bookin.js?v=20261221012606';
-import { go } from '../app.js?v=20261221012606';
+import * as repo from '../repo.js?v=20261221012819';
+import { $, $$, esc, money, fmtDate, fmtDateTime, toast, modal, confirmBox } from '../ui.js?v=20261221012819';
+import { DEVICE_TYPES, deviceType, modelPickerHtml, wireModelPicker } from '../devices.js?v=20261221012819';
+import { printQuote, qrSvg } from '../print.js?v=20261221012819';
+import { whatsAppQuote } from '../messages.js?v=20261221012819';
+import { pickFromPriceList, editLineModal } from './jobs.js?v=20261221012819';
+import { startQuoteJob } from './bookin.js?v=20261221012819';
+import { go } from '../app.js?v=20261221012819';
 
 const STATE_COLOUR = { draft: 'var(--s-booked)', sent: 'var(--s-approval)', accepted: 'var(--s-ready)', declined: 'var(--danger)', expired: 'var(--s-collected)' };
 export const quotePill = q => { const s = repo.quoteState(q); return `<span class="pill" style="--sc:${STATE_COLOUR[s]}">${esc(repo.QUOTE_STATES[s])}</span>`; };

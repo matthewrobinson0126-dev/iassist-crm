@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261221012606';
-import { uid, now } from './ui.js?v=20261221012606';
+import { db, remote } from './db.js?v=20261221012819';
+import { uid, now } from './ui.js?v=20261221012819';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -591,7 +591,7 @@ export async function reopenJob(job) {
   requireUser();
   if (!isClosed(job)) return job;
   const next = await saveJob(job, { status: 'booked', statusAt: now(), urgent: job.urgent || false });
-  await logEvent(job, 'status', `Reopened: ${jobStatusLabel(job, job.status)} → Booked in (put back on the Jobs list)`);
+  await logEvent(job, 'status', `Rebooked for warranty claim: ${jobStatusLabel(job, job.status)} → Booked in`);
   return next;
 }
 
