@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261221003529';
-import { db } from './db.js?v=20261221003529';
-import { $, esc, initials, toast } from './ui.js?v=20261221003529';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221003529';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221003529';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261221003529';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221003529';
-import { renderSettings } from './screens/settings.js?v=20261221003529';
-import { renderMoney } from './screens/money.js?v=20261221003529';
-import { renderTasks } from './screens/tasks.js?v=20261221003529';
-import { renderReports } from './screens/reports.js?v=20261221003529';
-import { renderStock } from './screens/stock.js?v=20261221003529';
-import { renderSell } from './screens/sell.js?v=20261221003529';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221003529';
-import { renderCollect } from './screens/collect.js?v=20261221003529';
-import { renderOverdue } from './screens/overdue.js?v=20261221003529';
-import { renderInsurance } from './screens/insurance.js?v=20261221003529';
-import { renderFinished } from './screens/finished.js?v=20261221003529';
-import { openSearch } from './screens/search.js?v=20261221003529';
-import { reportError } from './errors.js?v=20261221003529';
+import * as repo from './repo.js?v=20261221003803';
+import { db } from './db.js?v=20261221003803';
+import { $, esc, initials, toast } from './ui.js?v=20261221003803';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221003803';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221003803';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261221003803';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221003803';
+import { renderSettings } from './screens/settings.js?v=20261221003803';
+import { renderMoney } from './screens/money.js?v=20261221003803';
+import { renderTasks } from './screens/tasks.js?v=20261221003803';
+import { renderReports } from './screens/reports.js?v=20261221003803';
+import { renderStock } from './screens/stock.js?v=20261221003803';
+import { renderSell } from './screens/sell.js?v=20261221003803';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221003803';
+import { renderCollect } from './screens/collect.js?v=20261221003803';
+import { renderOverdue } from './screens/overdue.js?v=20261221003803';
+import { renderInsurance } from './screens/insurance.js?v=20261221003803';
+import { renderFinished } from './screens/finished.js?v=20261221003803';
+import { openSearch } from './screens/search.js?v=20261221003803';
+import { reportError } from './errors.js?v=20261221003803';
 
 const routes = {
   bookin: renderBookIn,
@@ -176,10 +176,10 @@ export async function paintSmsChip(force = false) {
   const chip = document.getElementById('sms-chip');
   if (!chip) return;
   const r = await repo.auth.smsBalance(force);
-  if (!r || r.skipped || (r.error && !r.balance)) { chip.hidden = !(r && r.error); if (r?.error) { chip.className = 'sms-chip low'; chip.textContent = 'SMS: ?'; chip.title = 'Could not check SMS credits: ' + r.error; } return; }
+  if (!r || r.skipped || (r.error && !r.balance)) { chip.hidden = !(r && r.error); if (r?.error) { chip.className = 'sms-chip low'; chip.textContent = "SMS's - ?"; chip.title = 'Could not check SMS credits: ' + r.error; } return; }
   const n = Math.floor(Number(r.balance) || 0);
   chip.hidden = false;
   chip.className = 'sms-chip' + (n < 50 ? ' low' : n < 150 ? ' warn' : '');
-  chip.textContent = `SMS ${n.toLocaleString('en-ZA')}`;
+  chip.textContent = `SMS's - ${n.toLocaleString('en-ZA')}`;
   chip.title = `${n} SMS credits left on SMSPortal` + (n < 150 ? '. Top up soon.' : '');
 }

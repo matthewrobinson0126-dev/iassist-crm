@@ -1,4 +1,4 @@
-# SMS credits check, run by hand. The daily check already happens inside "Repairer reminders" (10:30 SAST):
+# SMS credits check, run by hand. The weekly check already happens inside "Repairer reminders" (Mondays 10:30 SAST):
 # it emails the owners once when SMSPortal credits drop under 150, and again under 50.
 # Run this to see the balance now. dry_run = true only reports; false may send the warning email.
 # Needs the REMINDERS_KEY repository secret (same value as in Supabase).
