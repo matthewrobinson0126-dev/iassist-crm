@@ -1,17 +1,39 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261220234149';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234149';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234149';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234149';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234149';
-import { startWarrantyJob } from './bookin.js?v=20261220234149';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234149';
-import { openWhatsApp } from '../messages.js?v=20261220234149';
-import { go } from '../app.js?v=20261220234149';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234149';
+import * as repo from '../repo.js?v=20261220234527';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234527';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234527';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234527';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234527';
+import { startWarrantyJob } from './bookin.js?v=20261220234527';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234527';
+import { openWhatsApp } from '../messages.js?v=20261220234527';
+import { go } from '../app.js?v=20261220234527';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234527';
 
 const sc = id => `var(--s-${id})`;
-let boardState = { q: '', showCollected: false, filter: 'all', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list' };
+let boardState = { q: '', showCollected: false, filter: 'all', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
+  sort: (() => { try { return JSON.parse(localStorage.getItem('iassist-jobs-sort')) || null; } catch { return null; } })() };
+
+// List columns: tap a heading to sort by it, tap again to flip. No sort chosen = urgent first, then newest.
+const statusRank = j => STATUSES.findIndex(s => s.id === j.status);
+const COLS = [
+  { key: 'job', label: 'Job #', val: j => j.jobNo || '' },
+  { key: 'customer', label: 'Customer', val: j => (j.customerName || '').toLowerCase() },
+  { key: 'device', label: 'Device', val: j => (j.model || '').toLowerCase() },
+  { key: 'tech', label: 'Technician', cls: 'c-tech', val: j => (j.technicianName || '~').toLowerCase() },   // unassigned last
+  { key: 'status', label: 'Status', val: statusRank },
+  { key: 'date', label: 'Date', cls: 'c-date', val: j => (repo.isClosed(j) ? (j.closedAt || j.collectedAt) : j.createdAt) || '', desc: true },
+];
+function sortJobs(list) {
+  const s = boardState.sort, col = s && COLS.find(c => c.key === s.key);
+  if (!col) return list.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const dir = s.dir === 'desc' ? -1 : 1;
+  return list.sort((a, b) => {
+    const x = col.val(a), y = col.val(b);
+    const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true });
+    return c * dir || (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const isLate = j => j.dueDate && j.dueDate < today() && !['ready', 'unfixed'].includes(j.status) && !repo.isClosed(j);
@@ -94,17 +116,30 @@ export async function renderJobs(view) {
     const cols = STATUSES.filter(s => !['collected', 'closed'].includes(s.id) || boardState.showCollected);
     const boardEl = $('#board', view);
     if (boardState.view === 'list') {
-      // One compact row per job: urgent first, then newest booked in. Finished jobs (if shown) go last, latest 40.
+      // One compact row per job. Finished jobs (if shown) go last: the latest 40, sorted the same way.
       const show = new Set(cols.map(s => s.id));
-      const open = jobs.filter(j => show.has(j.status) && !repo.isClosed(j) && match(j))
-        .sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-      const done = jobs.filter(j => show.has(j.status) && repo.isClosed(j) && match(j))
-        .sort((a, b) => (b.closedAt || b.collectedAt || '').localeCompare(a.closedAt || a.collectedAt || '')).slice(0, 40);
+      const open = sortJobs(jobs.filter(j => show.has(j.status) && !repo.isClosed(j) && match(j)));
+      const done = sortJobs(jobs.filter(j => show.has(j.status) && repo.isClosed(j) && match(j))
+        .sort((a, b) => (b.closedAt || b.collectedAt || '').localeCompare(a.closedAt || a.collectedAt || '')).slice(0, 40));
+      const s = boardState.sort;
       boardEl.className = 'job-table-wrap card';
       boardEl.innerHTML = open.length + done.length ? `<table class="job-table">
-        <thead><tr><th>Job #</th><th>Customer</th><th>Device</th><th class="c-tech">Technician</th><th>Status</th><th class="c-date">Date</th></tr></thead>
-        <tbody>${[...open, ...done].map(row).join('')}</tbody></table>` : '<div class="col-empty" style="padding:18px">No jobs</div>';
+        <thead><tr>${COLS.map(c => {
+          const on = s?.key === c.key, arrow = on ? (s.dir === 'desc' ? '▼' : '▲') : '';
+          return `<th class="${c.cls || ''}" aria-sort="${on ? (s.dir === 'desc' ? 'descending' : 'ascending') : 'none'}">
+            <button class="th-sort ${on ? 'on' : ''}" data-sort="${c.key}">${esc(c.label)}<span class="arr">${arrow}</span></button></th>`;
+        }).join('')}</tr></thead>
+        <tbody>${[...open, ...done].map(row).join('')}</tbody></table>
+        ${s ? `<div class="sort-note">Sorted by ${esc(COLS.find(c => c.key === s.key)?.label || '')} · <button class="linkish" id="sort-reset">Back to urgent first, newest</button></div>` : ''}`
+        : '<div class="col-empty" style="padding:18px">No jobs</div>';
       $$('tr[data-id]', view).forEach(r => r.onclick = () => go('job-' + r.dataset.id));
+      const setSort = v => { boardState.sort = v; v ? localStorage.setItem('iassist-jobs-sort', JSON.stringify(v)) : localStorage.removeItem('iassist-jobs-sort'); draw(); };
+      $$('[data-sort]', view).forEach(b => b.onclick = () => {
+        const c = COLS.find(x => x.key === b.dataset.sort);
+        const cur = boardState.sort?.key === c.key ? boardState.sort.dir : null;
+        setSort({ key: c.key, dir: cur ? (cur === 'asc' ? 'desc' : 'asc') : (c.desc ? 'desc' : 'asc') });
+      });
+      const rs = $('#sort-reset', view); if (rs) rs.onclick = () => setSort(null);
       return;
     }
     boardEl.className = 'board';
