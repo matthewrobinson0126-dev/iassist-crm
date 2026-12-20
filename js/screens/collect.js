@@ -1,9 +1,9 @@
 // Collection: every device waiting to go back to the customer, with one-tap Hand back / Close job.
-import * as repo from '../repo.js?v=20261221003111';
-import { statusLabel } from '../repo.js?v=20261221003111';
-import { $, $$, esc, money, fmtDate } from '../ui.js?v=20261221003111';
-import { handBack, closeJobModal } from './jobs.js?v=20261221003111';
-import { go } from '../app.js?v=20261221003111';
+import * as repo from '../repo.js?v=20261221003529';
+import { statusLabel } from '../repo.js?v=20261221003529';
+import { $, $$, esc, money, fmtDate } from '../ui.js?v=20261221003529';
+import { handBack, closeJobModal } from './jobs.js?v=20261221003529';
+import { go } from '../app.js?v=20261221003529';
 
 let q = '';
 const days = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));

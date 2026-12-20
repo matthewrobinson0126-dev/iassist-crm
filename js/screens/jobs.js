@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261221003111';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261221003111';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261221003111';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, shortFaults, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261221003111';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261221003111';
-import { startWarrantyJob } from './bookin.js?v=20261221003111';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261221003111';
-import { openWhatsApp } from '../messages.js?v=20261221003111';
-import { go } from '../app.js?v=20261221003111';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261221003111';
+import * as repo from '../repo.js?v=20261221003529';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261221003529';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261221003529';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, shortFaults, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261221003529';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261221003529';
+import { startWarrantyJob } from './bookin.js?v=20261221003529';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261221003529';
+import { openWhatsApp } from '../messages.js?v=20261221003529';
+import { go } from '../app.js?v=20261221003529';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261221003529';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all', status: '', tech: '', range: '', from: '', to: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',

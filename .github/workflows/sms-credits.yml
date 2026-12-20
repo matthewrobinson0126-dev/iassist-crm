@@ -1,0 +1,26 @@
+# SMS credits check, run by hand. The daily check already happens inside "Repairer reminders" (10:30 SAST):
+# it emails the owners once when SMSPortal credits drop under 150, and again under 50.
+# Run this to see the balance now. dry_run = true only reports; false may send the warning email.
+# Needs the REMINDERS_KEY repository secret (same value as in Supabase).
+# Source of truth: My Drive/CRM/github/sms-credits.yml (publish.py copies it into the repo).
+name: SMS credits check
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report, send no email"
+        type: boolean
+        default: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check SMSPortal credits
+        env:
+          KEY: ${{ secrets.REMINDERS_KEY }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          out=$(curl -s -w "\n%{http_code}" -X POST -H "Content-Type: application/json" -H "x-reminders-key: $KEY" \
+            -d "{\"part\":\"sms-credits\",\"dry_run\":$DRY}" https://ffoehufktdvmwkzxyqng.supabase.co/functions/v1/reminders)
+          echo "$out"
+          [ "$(echo "$out" | tail -1)" = "200" ]
