@@ -1,7 +1,7 @@
 // Picks where data lives: Supabase when configured, otherwise this device (demo mode).
-import { CONFIG } from './config.js?v=20261221004212';
-import { localDb } from './db-local.js?v=20261221004212';
-import { supaDb, remote as supaRemote } from './db-supabase.js?v=20261221004212';
+import { CONFIG } from './config.js?v=20261221004354';
+import { localDb } from './db-local.js?v=20261221004354';
+import { supaDb, remote as supaRemote } from './db-supabase.js?v=20261221004354';
 
 const cloud = !!(CONFIG.supabaseUrl && CONFIG.supabaseKey && window.supabase);
 export const db = cloud ? supaDb : localDb;

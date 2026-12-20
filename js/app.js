@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261221004212';
-import { db } from './db.js?v=20261221004212';
-import { $, esc, initials, toast } from './ui.js?v=20261221004212';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221004212';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221004212';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261221004212';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221004212';
-import { renderSettings } from './screens/settings.js?v=20261221004212';
-import { renderMoney } from './screens/money.js?v=20261221004212';
-import { renderTasks } from './screens/tasks.js?v=20261221004212';
-import { renderReports } from './screens/reports.js?v=20261221004212';
-import { renderStock } from './screens/stock.js?v=20261221004212';
-import { renderSell } from './screens/sell.js?v=20261221004212';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221004212';
-import { renderCollect } from './screens/collect.js?v=20261221004212';
-import { renderOverdue } from './screens/overdue.js?v=20261221004212';
-import { renderInsurance } from './screens/insurance.js?v=20261221004212';
-import { renderFinished } from './screens/finished.js?v=20261221004212';
-import { openSearch } from './screens/search.js?v=20261221004212';
-import { reportError } from './errors.js?v=20261221004212';
+import * as repo from './repo.js?v=20261221004354';
+import { db } from './db.js?v=20261221004354';
+import { $, esc, initials, toast } from './ui.js?v=20261221004354';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221004354';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221004354';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261221004354';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221004354';
+import { renderSettings } from './screens/settings.js?v=20261221004354';
+import { renderMoney } from './screens/money.js?v=20261221004354';
+import { renderTasks } from './screens/tasks.js?v=20261221004354';
+import { renderReports } from './screens/reports.js?v=20261221004354';
+import { renderStock } from './screens/stock.js?v=20261221004354';
+import { renderSell } from './screens/sell.js?v=20261221004354';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221004354';
+import { renderCollect } from './screens/collect.js?v=20261221004354';
+import { renderOverdue } from './screens/overdue.js?v=20261221004354';
+import { renderInsurance } from './screens/insurance.js?v=20261221004354';
+import { renderFinished } from './screens/finished.js?v=20261221004354';
+import { openSearch } from './screens/search.js?v=20261221004354';
+import { reportError } from './errors.js?v=20261221004354';
 
 const routes = {
   bookin: renderBookIn,
@@ -57,8 +57,8 @@ function shell() {
       <nav class="nav" aria-label="Main">
         <a href="#bookin" data-nav="bookin" class="book">+ Book in</a>
         <a href="#insurance" class="book book-ins" id="nav-ins-new">+ Damage report</a>
-        <a href="#" class="book book-search" id="nav-search">Search job</a>
         <a href="#jobs" data-nav="jobs" class="book book-jobs">Jobs</a>
+        <a href="#" class="book book-search" id="nav-search">Search job</a>
         <a href="#sell" data-nav="sell">Sell</a>
         <a href="#collect" data-nav="collect">Collection</a>
         <a href="#overdue" data-nav="overdue">Overdue</a>
