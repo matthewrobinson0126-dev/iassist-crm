@@ -210,6 +210,9 @@ canvas.sig { width: 100%; height: 200px; background: #fff; border: 2px solid var
 .job-card .flag { color: var(--danger); font-weight: 700; font-size: 0.8rem; }
 .col-empty { color: var(--muted); font-size: 0.88rem; padding: 6px 4px 10px; }
 
+.refresh-btn { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+#status-filter { min-height: 46px; border-radius: 999px; padding: 0 16px; font-size: 1rem; }
+
 /* Jobs: compact list (default). One row per job, the whole row opens it. */
 .seg.small button { min-height: 40px; padding: 0 14px; }
 .job-table-wrap { padding: 0; overflow: hidden; }

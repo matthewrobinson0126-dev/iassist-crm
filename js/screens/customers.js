@@ -1,9 +1,9 @@
 // Customer list + customer page (details and every device they've brought in).
-import * as repo from '../repo.js?v=20261220234527';
-import { statusLabel } from '../repo.js?v=20261220234527';
-import { $, $$, esc, fmtDate, toast } from '../ui.js?v=20261220234527';
-import { go } from '../app.js?v=20261220234527';
-import { CONTACT_PREFS } from '../devices.js?v=20261220234527';
+import * as repo from '../repo.js?v=20261220234703';
+import { statusLabel } from '../repo.js?v=20261220234703';
+import { $, $$, esc, fmtDate, toast } from '../ui.js?v=20261220234703';
+import { go } from '../app.js?v=20261220234703';
+import { CONTACT_PREFS } from '../devices.js?v=20261220234703';
 
 let lastQ = '';
 

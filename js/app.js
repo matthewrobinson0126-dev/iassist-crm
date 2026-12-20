@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261220234527';
-import { db } from './db.js?v=20261220234527';
-import { $, esc, initials, toast } from './ui.js?v=20261220234527';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261220234527';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261220234527';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261220234527';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261220234527';
-import { renderSettings } from './screens/settings.js?v=20261220234527';
-import { renderMoney } from './screens/money.js?v=20261220234527';
-import { renderTasks } from './screens/tasks.js?v=20261220234527';
-import { renderReports } from './screens/reports.js?v=20261220234527';
-import { renderStock } from './screens/stock.js?v=20261220234527';
-import { renderSell } from './screens/sell.js?v=20261220234527';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261220234527';
-import { renderCollect } from './screens/collect.js?v=20261220234527';
-import { renderOverdue } from './screens/overdue.js?v=20261220234527';
-import { renderInsurance } from './screens/insurance.js?v=20261220234527';
-import { renderFinished } from './screens/finished.js?v=20261220234527';
-import { openSearch } from './screens/search.js?v=20261220234527';
-import { reportError } from './errors.js?v=20261220234527';
+import * as repo from './repo.js?v=20261220234703';
+import { db } from './db.js?v=20261220234703';
+import { $, esc, initials, toast } from './ui.js?v=20261220234703';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261220234703';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261220234703';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261220234703';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261220234703';
+import { renderSettings } from './screens/settings.js?v=20261220234703';
+import { renderMoney } from './screens/money.js?v=20261220234703';
+import { renderTasks } from './screens/tasks.js?v=20261220234703';
+import { renderReports } from './screens/reports.js?v=20261220234703';
+import { renderStock } from './screens/stock.js?v=20261220234703';
+import { renderSell } from './screens/sell.js?v=20261220234703';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261220234703';
+import { renderCollect } from './screens/collect.js?v=20261220234703';
+import { renderOverdue } from './screens/overdue.js?v=20261220234703';
+import { renderInsurance } from './screens/insurance.js?v=20261220234703';
+import { renderFinished } from './screens/finished.js?v=20261220234703';
+import { openSearch } from './screens/search.js?v=20261220234703';
+import { reportError } from './errors.js?v=20261220234703';
 
 const routes = {
   bookin: renderBookIn,
@@ -72,7 +72,7 @@ function shell() {
         ${repo.auth.isOwner() ? '<a href="#reports" data-nav="reports">Reports</a><a href="#settings" data-nav="settings">Settings</a>' : ''}
       </nav>
       <span class="spacer"></span>
-      <button class="btn small ghost" id="refresh-btn" title="Reload the app if it freezes" aria-label="Refresh">↻ Refresh</button>
+      <button class="btn small refresh-btn" id="refresh-btn" title="Reload the app if it freezes" aria-label="Refresh">↻ Refresh</button>
       <button class="user-chip" id="lock-btn" title="Switch user / lock">
         <span class="avatar">${esc(initials(u.name))}</span>
         <span>${esc(u.name)} <span class="role-tag">${u.role}</span></span>
