@@ -1,8 +1,8 @@
 // Lock screen. Registered shop iPad: tap your name, enter your PIN.
 // Unregistered device (cloud mode): owner signs in with email + password, then can register it.
-import * as repo from '../repo.js?v=20261220183723';
-import { reportError } from '../errors.js?v=20261220183723';
-import { $, $$, esc, initials, toast } from '../ui.js?v=20261220183723';
+import * as repo from '../repo.js?v=20261220201148';
+import { reportError } from '../errors.js?v=20261220201148';
+import { $, $$, esc, initials, toast } from '../ui.js?v=20261220201148';
 
 const brand = name => `<div class="brand"><img src="icons/icon.svg" alt=""><span>${esc(name)} Book-In</span></div>`;
 

@@ -1,6 +1,6 @@
 // Cloud storage: Supabase (Postgres + private photo storage + staff logins).
 // Same calls as db-local.js; field names are converted camelCase ↔ snake_case.
-import { CONFIG } from './config.js?v=20261220183723';
+import { CONFIG } from './config.js?v=20261220201148';
 
 // A password-reset email links here as ?reset=<token>. The token is only used when the person saves.
 const RESET_TOKEN = new URLSearchParams(location.search).get('reset');
@@ -159,7 +159,12 @@ export const remote = {
   },
   async passwordLogin(email, password) {
     const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
-    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message);
+    if (error?.message === 'Invalid login credentials') {
+      // Security alert: the server counts wrong owner passwords and emails the owner after 3.
+      callFn('notify', { kind: 'authfail', what: 'password', email: email.trim(), agent: navigator.userAgent }).catch(() => {});
+      throw new Error('Wrong email or password.');
+    }
+    if (error) throw new Error(error.message);
     if (await mfaNeeded()) return { mfa: true };
     const s = await remote.currentStaff();
     if (!s) { await sb().auth.signOut({ scope: 'local' }); throw new Error('This login is not on the staff list.'); }
@@ -181,7 +186,12 @@ export const remote = {
   async verifyMfa(code) {
     const [f] = await verifiedTotp();
     if (!f) throw new Error('No authenticator is set up for this login.');
-    await checkCode(f.id, code);
+    try { await checkCode(f.id, code); } catch (ex) {
+      // Right password, wrong code: the server emails the owner after 2 of these.
+      if (/wrong or has expired/.test(ex.message))
+        callFn('notify', { kind: 'authfail', what: 'code', agent: navigator.userAgent }).catch(() => {});
+      throw ex;
+    }
     if (pendingPassword) {
       const { error } = await sb().auth.updateUser({ password: pendingPassword });
       pendingPassword = null;

@@ -1,8 +1,8 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261220183723';
-import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220183723';
-import { go } from '../app.js?v=20261220183723';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220183723';
+import * as repo from '../repo.js?v=20261220201148';
+import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220201148';
+import { go } from '../app.js?v=20261220201148';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220201148';
 
 // Supabase gives the QR as an SVG data URL that isn't always URL-encoded ('#' in it would break it).
 const qrSrc = q => { const m = String(q).match(/^data:image\/svg\+xml;(?:utf-?8,|charset=utf-?8,)(.*)$/is);
