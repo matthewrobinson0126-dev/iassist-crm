@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261215233304';
-import { uid, now } from './ui.js?v=20261215233304';
+import { db, remote } from './db.js?v=20261220182937';
+import { uid, now } from './ui.js?v=20261220182937';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -161,6 +161,9 @@ export const auth = {
     return me;
   },
   registerDevice: name => remote.registerDevice(name),
+  listDevices: () => (remote ? remote.listDevices() : Promise.resolve([])),
+  renameDevice: (id, name) => remote.renameDevice(id, name),
+  revokeDevice: id => remote.revokeDevice(id),
   requestReset: email => remote.requestReset(email),
   recoveryPending: () => !!remote?.recoveryPending(),
   async setNewPassword(password) {

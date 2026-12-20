@@ -1,6 +1,6 @@
 // Cloud storage: Supabase (Postgres + private photo storage + staff logins).
 // Same calls as db-local.js; field names are converted camelCase ↔ snake_case.
-import { CONFIG } from './config.js?v=20261215233304';
+import { CONFIG } from './config.js?v=20261220182937';
 
 // A password-reset email links here as ?reset=<token>. The token is only used when the person saves.
 const RESET_TOKEN = new URLSearchParams(location.search).get('reset');
@@ -122,6 +122,8 @@ async function callFn(name, body) {
 export const remote = {
   async lockState() {
     const r = await callFn('pin-login', { action: 'status', device_token: deviceToken() });
+    // The owner removed this iPad: forget its old pass so it shows as unregistered everywhere.
+    if (!r.registered && deviceToken()) { try { localStorage.removeItem(DEVICE_KEY); } catch { /* ignore */ } }
     return { setupNeeded: r.setup_needed, registered: r.registered, deviceName: r.device_name, staff: r.staff || [] };
   },
   async currentStaff() {
@@ -156,6 +158,23 @@ export const remote = {
     localStorage.setItem(DEVICE_KEY, r.device_token);
   },
   isRegistered: () => !!deviceToken(),
+  // Owner only (database rules): every shop iPad, which one this is, rename and remove.
+  async listDevices() {
+    const rows = check(await sb().from('devices')
+      .select('id,name,token_hash,created_at,last_used_at,revoked,registered_by').order('created_at'));
+    const t = deviceToken();
+    let mine = null;
+    if (t) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+      mine = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return rows.map(r => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at,
+      revoked: r.revoked, registeredBy: r.registered_by, current: !!mine && r.token_hash === mine }));
+  },
+  async renameDevice(id, name) {
+    check(await sb().from('devices').update({ name: String(name).trim().slice(0, 60) || 'Shop iPad' }).eq('id', id));
+  },
+  async revokeDevice(id) { check(await sb().from('devices').update({ revoked: true }).eq('id', id)); },
   async signOut() { await sb().auth.signOut({ scope: 'local' }); },
   async listStaff() {
     return check(await sb().from('staff').select('id,name,role,active,commission_pct').order('name'))

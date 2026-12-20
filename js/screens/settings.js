@@ -1,8 +1,42 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261215233304';
-import { $, $$, esc, initials, toast, modal, confirmBox } from '../ui.js?v=20261215233304';
-import { go } from '../app.js?v=20261215233304';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261215233304';
+import * as repo from '../repo.js?v=20261220182937';
+import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220182937';
+import { go } from '../app.js?v=20261220182937';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220182937';
+
+// Registered shop iPads: name, who registered it, last used; rename or remove.
+async function drawDevices(view, staff) {
+  const box = $('#dev-list', view);
+  let list;
+  try { list = await repo.auth.listDevices(); } catch (ex) {
+    box.innerHTML = `<p class="error-msg" style="margin:0">${esc(ex.message)}</p>`; return;
+  }
+  const active = list.filter(d => !d.revoked), removed = list.length - active.length;
+  const who = id => staff.find(p => p.id === id)?.name || '—';
+  box.innerHTML = (active.length ? active.map(d => `<div class="list-row">
+      <span class="grow"><b>${esc(d.name)}</b>${d.current ? ' <span class="badge owner">This iPad</span>' : ''}<br>
+        <span class="muted">Registered ${fmtDate(d.createdAt)} by ${esc(who(d.registeredBy))} · last used ${d.lastUsedAt ? fmtDateTime(d.lastUsedAt) : 'never'}</span></span>
+      <button class="btn small" data-dev-ren="${d.id}">Rename</button>
+      <button class="btn small danger" data-dev-del="${d.id}">Remove</button></div>`).join('')
+    : '<p class="muted" style="margin:0">No shop iPads registered.</p>')
+    + (removed ? `<p class="muted" style="margin:0">${removed} removed iPad${removed === 1 ? '' : 's'} can no longer sign in.</p>` : '');
+  $$('[data-dev-ren]', box).forEach(b => b.onclick = async () => {
+    const d = active.find(x => x.id === b.dataset.devRen);
+    const name = prompt('New name for this iPad', d.name);
+    if (!name || !name.trim() || name.trim() === d.name) return;
+    await repo.auth.renameDevice(d.id, name);
+    toast('iPad renamed'); drawDevices(view, staff);
+  });
+  $$('[data-dev-del]', box).forEach(b => b.onclick = async () => {
+    const d = active.find(x => x.id === b.dataset.devDel);
+    const msg = d.current
+      ? `Remove “${d.name}”? This is the iPad you are using now. After you lock it, staff PIN sign-in stops working here until the owner registers it again.`
+      : `Remove “${d.name}”? Staff PIN sign-in stops working on it. Anyone signed in there is locked out at the next auto-lock. You can register it again later with the owner email sign-in.`;
+    if (!(await confirmBox(msg, { ok: 'Remove iPad', danger: true }))) return;
+    await repo.auth.revokeDevice(d.id);
+    toast(`${d.name} removed`); drawDevices(view, staff);
+  });
+}
 
 export async function renderSettings(view) {
   if (!repo.auth.isOwner()) { view.innerHTML = '<div class="card empty"><h2>Only the owner can open Settings</h2></div>'; return; }
@@ -51,10 +85,14 @@ export async function renderSettings(view) {
           : '<div class="row"><button class="btn small" type="button" id="sh-terms-rec">Use the recommended iAssist terms</button><span class="muted">Then tap Save shop details.</span></div>'}
         <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">Save shop details</button></div>
       </form>
-      ${repo.auth.cloud ? `<div class="card stack"><h2 style="margin:0">This device</h2>
+      ${repo.auth.cloud ? `<div class="card stack"><h2 style="margin:0">Shop iPads</h2>
+        <p class="muted" style="margin:0">Staff PIN sign-in works only on these registered iPads. Any other phone, iPad or computer
+          gets the owner email + password screen, so nobody can use the CRM just by opening the link.
+          Remove an iPad that is lost, sold or replaced: it stops working at its next sign-in.</p>
+        <div class="list" id="dev-list"><p class="muted" style="margin:0">Loading…</p></div>
         ${repo.auth.deviceRegistered()
-          ? '<p class="muted" style="margin:0">This is a registered shop iPad: staff sign in here with their PIN.</p>'
-          : `<p class="muted" style="margin:0">Not a shop iPad: only the owner’s email sign-in works here. Register it to show the staff PIN screen.</p>
+          ? '<p class="muted" style="margin:0">This device is a registered shop iPad.</p>'
+          : `<p class="muted" style="margin:0">This device is not a shop iPad. Register it to show the staff PIN screen here.</p>
              <div class="row"><input type="text" id="dev-name" value="Counter iPad" style="max-width:260px"><button class="btn primary" id="dev-reg">Register as shop iPad</button></div>`}
       </div>` : ''}
       <div class="card stack"><h2 style="margin:0">Sticker labels</h2>
@@ -96,6 +134,7 @@ export async function renderSettings(view) {
       emailEnabled: $('#sh-email-on', view).checked, smsEnabled: $('#sh-sms-on', view).checked, idleLockMinutes: Math.max(1, Number(v('#sh-idle')) || 10), terms: v('#sh-terms') });
     toast('Shop details saved');
   };
+  if ($('#dev-list', view)) drawDevices(view, staff);
   $('#dev-reg', view)?.addEventListener('click', async () => {
     await repo.auth.registerDevice($('#dev-name', view).value);
     toast('Registered as a shop iPad');
