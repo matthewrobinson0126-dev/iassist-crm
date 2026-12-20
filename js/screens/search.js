@@ -1,6 +1,6 @@
 // "Search job" (yellow top button): one box that finds any job, open or finished, and customers.
-import * as repo from '../repo.js?v=20261220201148';
-import { esc, fmtDate, modal } from '../ui.js?v=20261220201148';
+import * as repo from '../repo.js?v=20261220202215';
+import { esc, fmtDate, modal } from '../ui.js?v=20261220202215';
 
 export async function openSearch(go) {
   const m = modal(`

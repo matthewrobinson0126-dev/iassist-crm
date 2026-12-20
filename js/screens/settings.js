@@ -1,8 +1,8 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261220201148';
-import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220201148';
-import { go } from '../app.js?v=20261220201148';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220201148';
+import * as repo from '../repo.js?v=20261220202215';
+import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220202215';
+import { go } from '../app.js?v=20261220202215';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220202215';
 
 // Supabase gives the QR as an SVG data URL that isn't always URL-encoded ('#' in it would break it).
 const qrSrc = q => { const m = String(q).match(/^data:image\/svg\+xml;(?:utf-?8,|charset=utf-?8,)(.*)$/is);
@@ -139,6 +139,9 @@ export async function renderSettings(view) {
         <p class="muted" style="margin:0">Your email + password sign-in also asks for a 6-digit code from Google Authenticator on your phone,
           so a stolen password alone can’t open the CRM or register an iPad. Staff PINs on shop iPads don’t change.</p>
         <div id="mfa-box"><p class="muted" style="margin:0">Checking…</p></div>
+        <label class="field">Also send security alerts to <span class="hint">new shop iPads, locked PINs, wrong owner passwords or codes. They always go to the owner login email too. Comma between addresses.</span>
+          <input type="text" id="sec-emails" inputmode="email" autocomplete="email" value="${esc(s.securityAlertEmails || '')}" placeholder="e.g. your Gmail address"></label>
+        <div class="row"><span class="spacer"></span><button class="btn primary" type="button" id="sec-save">Save alert addresses</button></div>
       </div>` : ''}
       ${repo.auth.cloud ? `<div class="card stack"><h2 style="margin:0">Shop iPads</h2>
         <p class="muted" style="margin:0">Staff PIN sign-in works only on these registered iPads. Any other phone, iPad or computer
@@ -191,6 +194,15 @@ export async function renderSettings(view) {
   };
   if ($('#dev-list', view)) drawDevices(view, staff);
   if ($('#mfa-box', view)) drawMfa(view);
+  $('#sec-save', view)?.addEventListener('click', async () => {
+    const list = $('#sec-emails', view).value.split(/[\s,;]+/).filter(Boolean);
+    const bad = list.find(a => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
+    if (bad) { toast(`“${bad}” isn’t an email address`, 'error'); return; }
+    if (list.length > 4) { toast('Up to 4 extra addresses', 'error'); return; }
+    await repo.saveSettings({ securityAlertEmails: list.join(', ') });
+    $('#sec-emails', view).value = list.join(', ');
+    toast(list.length ? 'Security alerts will also go to ' + list.join(', ') : 'Extra alert addresses removed');
+  });
   $('#dev-reg', view)?.addEventListener('click', async () => {
     await repo.auth.registerDevice($('#dev-name', view).value);
     toast('Registered as a shop iPad');
