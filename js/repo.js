@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261220182937';
-import { uid, now } from './ui.js?v=20261220182937';
+import { db, remote } from './db.js?v=20261220183723';
+import { uid, now } from './ui.js?v=20261220183723';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -155,11 +155,23 @@ export const auth = {
     const s = await createStaff({ name, pin }, { firstOwner: true });
     return auth.unlock(s.id, pin);
   },
+  // Returns 'mfa' when the login has an authenticator: then call verifyMfa(code).
   async passwordLogin(email, password) {
-    me = publicStaff(await remote.passwordLogin(email, password));
+    const r = await remote.passwordLogin(email, password);
+    if (r?.mfa) return 'mfa';
+    me = publicStaff(r);
     saveSession();
     return me;
   },
+  async verifyMfa(code) {
+    me = publicStaff(await remote.verifyMfa(code));
+    saveSession();
+    return me;
+  },
+  mfaStatus: () => (remote ? remote.mfaStatus() : Promise.resolve(null)),
+  mfaEnroll: () => remote.mfaEnroll(),
+  mfaConfirm: (factorId, code) => remote.mfaConfirm(factorId, code),
+  mfaDisable: code => remote.mfaDisable(code),
   registerDevice: name => remote.registerDevice(name),
   listDevices: () => (remote ? remote.listDevices() : Promise.resolve([])),
   renameDevice: (id, name) => remote.renameDevice(id, name),
@@ -168,7 +180,9 @@ export const auth = {
   recoveryPending: () => !!remote?.recoveryPending(),
   async setNewPassword(password) {
     if (String(password).length < 10) throw new Error('Use at least 10 characters.');
-    me = publicStaff(await remote.setNewPassword(password));
+    const r = await remote.setNewPassword(password);
+    if (r?.mfa) return 'mfa';
+    me = publicStaff(r);
     saveSession();
     return me;
   },

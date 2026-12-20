@@ -1,8 +1,8 @@
 // Lock screen. Registered shop iPad: tap your name, enter your PIN.
 // Unregistered device (cloud mode): owner signs in with email + password, then can register it.
-import * as repo from '../repo.js?v=20261220182937';
-import { reportError } from '../errors.js?v=20261220182937';
-import { $, $$, esc, initials, toast } from '../ui.js?v=20261220182937';
+import * as repo from '../repo.js?v=20261220183723';
+import { reportError } from '../errors.js?v=20261220183723';
+import { $, $$, esc, initials, toast } from '../ui.js?v=20261220183723';
 
 const brand = name => `<div class="brand"><img src="icons/icon.svg" alt=""><span>${esc(name)} Book-In</span></div>`;
 
@@ -141,7 +141,7 @@ function renderOwnerSignIn(app, onDone) {
     e.preventDefault();
     const err = $('#o-err', app);
     try {
-      await repo.auth.passwordLogin($('#o-email', app).value, $('#o-pass', app).value);
+      if (await repo.auth.passwordLogin($('#o-email', app).value, $('#o-pass', app).value) === 'mfa') return renderMfa(app, onDone);
       if (repo.auth.isOwner() && !repo.auth.deviceRegistered()) return renderRegister(app, onDone, 'Counter iPad');
       onDone();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
@@ -196,8 +196,37 @@ export function renderSetPassword(app, onDone) {
     if ($('#n-pass', app).value !== $('#n-pass2', app).value) { err.textContent = 'The two passwords don’t match.'; err.hidden = false; return; }
     const btn = e.submitter; if (btn) btn.disabled = true;
     try {
-      await repo.auth.setNewPassword($('#n-pass', app).value);
+      if (await repo.auth.setNewPassword($('#n-pass', app).value) === 'mfa') return renderMfa(app, onDone, true);
       toast('Password changed. You’re signed in.');
+      if (repo.auth.isOwner() && !repo.auth.deviceRegistered()) return renderRegister(app, onDone, 'Counter iPad');
+      onDone();
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; if (btn) btn.disabled = false; }
+  };
+}
+
+// Step 2 of the owner email sign-in: the 6-digit code from Google Authenticator.
+function renderMfa(app, onDone, newPassword = false) {
+  app.innerHTML = `
+    <div class="lock"><div class="lock-card">
+      ${brand('iAssist')}
+      <h1>Enter your 6-digit code</h1>
+      <p class="muted">Open Google Authenticator on your phone and type the code for <b>iAssist Book-In</b>.${newPassword ? ' Your new password is saved once the code is right.' : ''}</p>
+      <form class="card stack setup-form" id="mfa">
+        <label class="field">Code<input type="text" id="m-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" required autofocus></label>
+        <p class="error-msg" id="m-err" hidden></p>
+        <div class="row"><button class="btn big" type="button" id="m-back">Cancel</button><span class="spacer"></span>
+          <button class="btn primary big" type="submit">Sign in</button></div>
+        <p class="muted" style="margin:0">Lost your phone? Remove the code for your login in Supabase → Authentication → Users, then set it up again.</p>
+      </form>
+    </div></div>`;
+  $('#m-back', app).onclick = () => { repo.auth.lock(); location.reload(); };
+  $('#mfa', app).onsubmit = async e => {
+    e.preventDefault();
+    const err = $('#m-err', app), btn = e.submitter;
+    if (btn) btn.disabled = true;
+    try {
+      await repo.auth.verifyMfa($('#m-code', app).value);
+      if (newPassword) toast('Password changed. You’re signed in.');
       if (repo.auth.isOwner() && !repo.auth.deviceRegistered()) return renderRegister(app, onDone, 'Counter iPad');
       onDone();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; if (btn) btn.disabled = false; }

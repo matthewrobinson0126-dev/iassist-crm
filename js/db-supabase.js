@@ -1,6 +1,6 @@
 // Cloud storage: Supabase (Postgres + private photo storage + staff logins).
 // Same calls as db-local.js; field names are converted camelCase ↔ snake_case.
-import { CONFIG } from './config.js?v=20261220182937';
+import { CONFIG } from './config.js?v=20261220183723';
 
 // A password-reset email links here as ?reset=<token>. The token is only used when the person saves.
 const RESET_TOKEN = new URLSearchParams(location.search).get('reset');
@@ -119,6 +119,25 @@ async function callFn(name, body) {
   return data;
 }
 
+// ───────────── 2-step sign-in (authenticator app, e.g. Google Authenticator) ─────────────
+let pendingPassword = null;
+async function mfaNeeded() {
+  const { data } = await sb().auth.mfa.getAuthenticatorAssuranceLevel();
+  return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+}
+async function verifiedTotp() {
+  const { data, error } = await sb().auth.mfa.listFactors();
+  if (error) throw new Error(error.message);
+  return (data?.totp || []).filter(f => f.status === 'verified');
+}
+async function checkCode(factorId, code) {
+  const c = String(code || '').replace(/\D/g, '');
+  if (c.length !== 6) throw new Error('Enter the 6-digit code from Google Authenticator.');
+  const { error } = await sb().auth.mfa.challengeAndVerify({ factorId, code: c });
+  if (error) throw new Error(/invalid|expired/i.test(error.message)
+    ? 'That code is wrong or has expired. Wait for a new code in Google Authenticator and try again.' : error.message);
+}
+
 export const remote = {
   async lockState() {
     const r = await callFn('pin-login', { action: 'status', device_token: deviceToken() });
@@ -141,6 +160,7 @@ export const remote = {
   async passwordLogin(email, password) {
     const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message);
+    if (await mfaNeeded()) return { mfa: true };
     const s = await remote.currentStaff();
     if (!s) { await sb().auth.signOut({ scope: 'local' }); throw new Error('This login is not on the staff list.'); }
     return s;
@@ -158,6 +178,35 @@ export const remote = {
     localStorage.setItem(DEVICE_KEY, r.device_token);
   },
   isRegistered: () => !!deviceToken(),
+  async verifyMfa(code) {
+    const [f] = await verifiedTotp();
+    if (!f) throw new Error('No authenticator is set up for this login.');
+    await checkCode(f.id, code);
+    if (pendingPassword) {
+      const { error } = await sb().auth.updateUser({ password: pendingPassword });
+      pendingPassword = null;
+      if (error) throw new Error(error.message);
+    }
+    const s = await remote.currentStaff();
+    if (!s) { await sb().auth.signOut({ scope: 'local' }); throw new Error('This login is not on the staff list.'); }
+    return s;
+  },
+  async mfaStatus() { const f = await verifiedTotp(); return { on: f.length > 0, since: f[0]?.created_at || null }; },
+  async mfaEnroll() {
+    const { data: list } = await sb().auth.mfa.listFactors();
+    for (const f of (list?.all || []).filter(x => x.status !== 'verified')) await sb().auth.mfa.unenroll({ factorId: f.id });
+    const { data, error } = await sb().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'iAssist Book-In', issuer: 'iAssist Book-In' });
+    if (error) throw new Error(error.message);
+    return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+  },
+  mfaConfirm: (factorId, code) => checkCode(factorId, code),
+  async mfaDisable(code) {
+    const [f] = await verifiedTotp();
+    if (!f) return;
+    await checkCode(f.id, code);
+    const { error } = await sb().auth.mfa.unenroll({ factorId: f.id });
+    if (error) throw new Error(error.message);
+  },
   // Owner only (database rules): every shop iPad, which one this is, rename and remove.
   async listDevices() {
     const rows = check(await sb().from('devices')
@@ -197,6 +246,8 @@ export const remote = {
         ? 'This reset link has expired or a newer one was sent. Use “Forgot password?” to get a fresh link.' : ve.message);
       history.replaceState(null, '', location.pathname);
     }
+    // With an authenticator set up, the code comes first; the new password is saved right after it.
+    if (await mfaNeeded()) { pendingPassword = password; return { mfa: true }; }
     const { error } = await sb().auth.updateUser({ password });
     if (error) throw new Error(error.message);
     return remote.currentStaff();

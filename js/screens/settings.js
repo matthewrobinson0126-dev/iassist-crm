@@ -1,8 +1,58 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261220182937';
-import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220182937';
-import { go } from '../app.js?v=20261220182937';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220182937';
+import * as repo from '../repo.js?v=20261220183723';
+import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261220183723';
+import { go } from '../app.js?v=20261220183723';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261220183723';
+
+// Supabase gives the QR as an SVG data URL that isn't always URL-encoded ('#' in it would break it).
+const qrSrc = q => { const m = String(q).match(/^data:image\/svg\+xml;(?:utf-?8,|charset=utf-?8,)(.*)$/is);
+  return m && !/^%3C/i.test(m[1]) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(m[1]) : q; };
+
+// Owner 2-step sign-in: turn the Google Authenticator code on or off for the signed-in owner.
+async function drawMfa(view) {
+  const box = $('#mfa-box', view);
+  let st;
+  try { st = await repo.auth.mfaStatus(); } catch (ex) { box.innerHTML = `<p class="error-msg" style="margin:0">${esc(ex.message)}</p>`; return; }
+  box.innerHTML = st.on
+    ? `<div class="row"><span class="badge owner">On</span><span class="muted">since ${fmtDate(st.since)} for ${esc(repo.auth.user.name)}</span>
+        <span class="spacer"></span><button class="btn small" id="mfa-off">Turn off</button></div>`
+    : `<div class="row"><span class="badge off">Off</span><span class="spacer"></span><button class="btn primary" id="mfa-on">Set up Google Authenticator</button></div>`;
+  $('#mfa-on', box)?.addEventListener('click', async () => {
+    let e;
+    try { e = await repo.auth.mfaEnroll(); } catch (ex) { toast(ex.message, 'error'); return; }
+    const m = modal(`<h2>Set up Google Authenticator</h2>
+      <ol class="stack" style="margin:0;padding-left:20px">
+        <li>On your phone, open <b>Google Authenticator</b> and tap <b>+</b> → <b>Scan a QR code</b>.</li>
+        <li>Scan this code. It adds <b>iAssist Book-In</b>.</li>
+        <li>Type the 6-digit code it shows, then tap <b>Turn on</b>.</li></ol>
+      <div style="text-align:center;margin:12px 0"><img src="${esc(qrSrc(e.qr))}" alt="QR code" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:8px"></div>
+      <p class="muted" style="margin:0">Can’t scan? Tap <b>Enter a setup key</b> in the app and type: <b style="font-family:monospace;letter-spacing:1px;user-select:all">${esc(e.secret)}</b></p>
+      <label class="field">6-digit code<input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      <p class="error-msg" id="mfa-err" hidden></p>
+      <div class="row"><button class="btn" data-close>Cancel</button><span class="spacer"></span><button class="btn primary" id="mfa-ok">Turn on</button></div>`);
+    $('#mfa-ok', m.el).onclick = async () => {
+      try {
+        await repo.auth.mfaConfirm(e.factorId, $('#mfa-code', m.el).value);
+        m.close();
+        toast('2-step sign-in is on'); drawMfa(view);
+      } catch (ex) { const er = $('#mfa-err', m.el); er.textContent = ex.message; er.hidden = false; }
+    };
+  });
+  $('#mfa-off', box)?.addEventListener('click', async () => {
+    const m = modal(`<h2>Turn off 2-step sign-in?</h2>
+      <p>Your email + password alone will open the CRM again. Type a current code from Google Authenticator to confirm.</p>
+      <label class="field">6-digit code<input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      <p class="error-msg" id="mfa-err" hidden></p>
+      <div class="row"><button class="btn" data-close>Cancel</button><span class="spacer"></span><button class="btn danger" id="mfa-ok">Turn off</button></div>`);
+    $('#mfa-ok', m.el).onclick = async () => {
+      try {
+        await repo.auth.mfaDisable($('#mfa-code', m.el).value);
+        m.close();
+        toast('2-step sign-in is off'); drawMfa(view);
+      } catch (ex) { const er = $('#mfa-err', m.el); er.textContent = ex.message; er.hidden = false; }
+    };
+  });
+}
 
 // Registered shop iPads: name, who registered it, last used; rename or remove.
 async function drawDevices(view, staff) {
@@ -85,6 +135,11 @@ export async function renderSettings(view) {
           : '<div class="row"><button class="btn small" type="button" id="sh-terms-rec">Use the recommended iAssist terms</button><span class="muted">Then tap Save shop details.</span></div>'}
         <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">Save shop details</button></div>
       </form>
+      ${repo.auth.cloud ? `<div class="card stack"><h2 style="margin:0">Owner 2-step sign-in</h2>
+        <p class="muted" style="margin:0">Your email + password sign-in also asks for a 6-digit code from Google Authenticator on your phone,
+          so a stolen password alone can’t open the CRM or register an iPad. Staff PINs on shop iPads don’t change.</p>
+        <div id="mfa-box"><p class="muted" style="margin:0">Checking…</p></div>
+      </div>` : ''}
       ${repo.auth.cloud ? `<div class="card stack"><h2 style="margin:0">Shop iPads</h2>
         <p class="muted" style="margin:0">Staff PIN sign-in works only on these registered iPads. Any other phone, iPad or computer
           gets the owner email + password screen, so nobody can use the CRM just by opening the link.
@@ -135,6 +190,7 @@ export async function renderSettings(view) {
     toast('Shop details saved');
   };
   if ($('#dev-list', view)) drawDevices(view, staff);
+  if ($('#mfa-box', view)) drawMfa(view);
   $('#dev-reg', view)?.addEventListener('click', async () => {
     await repo.auth.registerDevice($('#dev-name', view).value);
     toast('Registered as a shop iPad');
