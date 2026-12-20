@@ -1,18 +1,44 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261220234908';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234908';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234908';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234908';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234908';
-import { startWarrantyJob } from './bookin.js?v=20261220234908';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234908';
-import { openWhatsApp } from '../messages.js?v=20261220234908';
-import { go } from '../app.js?v=20261220234908';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234908';
+import * as repo from '../repo.js?v=20261220235108';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220235108';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220235108';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220235108';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220235108';
+import { startWarrantyJob } from './bookin.js?v=20261220235108';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220235108';
+import { openWhatsApp } from '../messages.js?v=20261220235108';
+import { go } from '../app.js?v=20261220235108';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220235108';
 
 const sc = id => `var(--s-${id})`;
-let boardState = { q: '', showCollected: false, filter: 'all', status: '', tech: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
+let boardState = { q: '', showCollected: false, filter: 'all', status: '', tech: '', range: '', from: '', to: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
   sort: (() => { try { return JSON.parse(localStorage.getItem('iassist-jobs-sort')) || null; } catch { return null; } })() };
+
+// Date range: on the same date the list shows (booked-in date; finished date for finished jobs). South African days.
+const sastDay = iso => iso ? new Date(new Date(iso).getTime() + 2 * 3600000).toISOString().slice(0, 10) : '';
+const dayShift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const RANGES = [
+  { id: '', label: 'Any date' },
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: '7', label: 'Last 7 days' },
+  { id: '30', label: 'Last 30 days' },
+  { id: 'month', label: 'This month' },
+  { id: 'lastmonth', label: 'Last month' },
+  { id: 'custom', label: 'Choose dates…' },
+];
+function rangeBounds() {
+  const t = sastDay(new Date().toISOString()), r = boardState.range;
+  if (r === 'today') return [t, t];
+  if (r === 'yesterday') return [dayShift(t, -1), dayShift(t, -1)];
+  if (r === '7') return [dayShift(t, -6), t];
+  if (r === '30') return [dayShift(t, -29), t];
+  if (r === 'month') return [t.slice(0, 8) + '01', t];
+  if (r === 'lastmonth') { const end = dayShift(t.slice(0, 8) + '01', -1); return [end.slice(0, 8) + '01', end]; }
+  if (r === 'custom') return [boardState.from || '0000', boardState.to || '9999'];
+  return null;
+}
+const jobDay = j => sastDay(repo.isClosed(j) ? (j.closedAt || j.collectedAt) : j.createdAt);
 
 // List columns: tap a heading to sort by it, tap again to flip. No sort chosen = urgent first, then newest.
 const statusRank = j => STATUSES.findIndex(s => s.id === j.status);
@@ -62,6 +88,10 @@ export async function renderJobs(view) {
     <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap;gap:10px">
       <select id="status-filter" class="pill-select" aria-label="Status" style="width:auto;min-width:220px"></select>
       <select id="tech-filter" class="pill-select" aria-label="Technician" style="width:auto;min-width:200px"></select>
+      <select id="range-filter" class="pill-select" aria-label="Date" style="width:auto;min-width:170px">${RANGES.map(r => `<option value="${r.id}">${esc(r.label)}</option>`).join('')}</select>
+      <span id="range-custom" class="row" style="gap:6px;align-items:center;display:none">
+        <input type="date" id="range-from" aria-label="From" style="width:auto"> <span class="muted">to</span> <input type="date" id="range-to" aria-label="To" style="width:auto">
+      </span>
       <div class="chips" id="filters"></div>
     </div>
     <div class="board" id="board"></div>`;
@@ -129,7 +159,11 @@ export async function renderJobs(view) {
     if (boardState.tech && boardState.tech !== '-' && !techs.has(boardState.tech)) boardState.tech = '';
     tSel.value = boardState.tech;
     const techOk = j => !boardState.tech || (boardState.tech === '-' ? !j.technicianId : j.technicianId === boardState.tech);
-    const match = j => filter.test(j) && (!boardState.status || j.status === boardState.status) && techOk(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
+    const bounds = rangeBounds();
+    $('#range-filter', view).value = boardState.range;
+    $('#range-custom', view).style.display = boardState.range === 'custom' ? 'flex' : 'none';
+    const dateOk = j => { if (!bounds) return true; const d = jobDay(j); return d >= bounds[0] && d <= bounds[1]; };
+    const match = j => filter.test(j) && (!boardState.status || j.status === boardState.status) && techOk(j) && dateOk(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
       || (qd.length >= 3 && repo.digits(j.customerPhone).includes(qd)));
     $$('#job-view button', view).forEach(b => b.classList.toggle('on', b.dataset.v === boardState.view));
     const finishedPicked = ['collected', 'closed'].includes(boardState.status);   // picking a finished status shows those jobs
@@ -179,6 +213,15 @@ export async function renderJobs(view) {
   });
   $('#status-filter', view).onchange = e => { boardState.status = e.target.value; draw(); };
   $('#tech-filter', view).onchange = e => { boardState.tech = e.target.value; draw(); };
+  const rFrom = $('#range-from', view), rTo = $('#range-to', view);
+  rFrom.value = boardState.from; rTo.value = boardState.to;
+  $('#range-filter', view).onchange = e => {
+    boardState.range = e.target.value;
+    if (boardState.range === 'custom' && !boardState.from) { boardState.from = rFrom.value = sastDay(new Date().toISOString()).slice(0, 8) + '01'; }
+    draw();
+  };
+  rFrom.onchange = () => { boardState.from = rFrom.value; draw(); };
+  rTo.onchange = () => { boardState.to = rTo.value; draw(); };
   search.oninput = () => { boardState.q = search.value; draw(); };
   toggle.onchange = () => { boardState.showCollected = toggle.checked; draw(); };
   draw();
