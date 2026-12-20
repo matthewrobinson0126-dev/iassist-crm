@@ -1,17 +1,17 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261220234703';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234703';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234703';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234703';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234703';
-import { startWarrantyJob } from './bookin.js?v=20261220234703';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234703';
-import { openWhatsApp } from '../messages.js?v=20261220234703';
-import { go } from '../app.js?v=20261220234703';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234703';
+import * as repo from '../repo.js?v=20261220234908';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234908';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234908';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234908';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234908';
+import { startWarrantyJob } from './bookin.js?v=20261220234908';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234908';
+import { openWhatsApp } from '../messages.js?v=20261220234908';
+import { go } from '../app.js?v=20261220234908';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234908';
 
 const sc = id => `var(--s-${id})`;
-let boardState = { q: '', showCollected: false, filter: 'all', status: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
+let boardState = { q: '', showCollected: false, filter: 'all', status: '', tech: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
   sort: (() => { try { return JSON.parse(localStorage.getItem('iassist-jobs-sort')) || null; } catch { return null; } })() };
 
 // List columns: tap a heading to sort by it, tap again to flip. No sort chosen = urgent first, then newest.
@@ -60,7 +60,8 @@ export async function renderJobs(view) {
     <div id="quote-news"></div>
     <div id="uncollected"></div>
     <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap;gap:10px">
-      <select id="status-filter" aria-label="Status" style="width:auto;min-width:220px"></select>
+      <select id="status-filter" class="pill-select" aria-label="Status" style="width:auto;min-width:220px"></select>
+      <select id="tech-filter" class="pill-select" aria-label="Technician" style="width:auto;min-width:200px"></select>
       <div class="chips" id="filters"></div>
     </div>
     <div class="board" id="board"></div>`;
@@ -118,7 +119,17 @@ export async function renderJobs(view) {
     stSel.innerHTML = `<option value="">All statuses</option>` + STATUSES.map(s =>
       `<option value="${s.id}">${esc(s.label)} (${jobs.filter(j => j.status === s.id).length})</option>`).join('');
     stSel.value = boardState.status;
-    const match = j => filter.test(j) && (!boardState.status || j.status === boardState.status) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
+    // Technician drop-down: everyone who has jobs (by id, so a renamed tech still matches), plus "Unassigned".
+    const techs = new Map();
+    for (const j of jobs) if (j.technicianId) techs.set(j.technicianId, j.technicianName || 'Unnamed');
+    const techCount = id => jobs.filter(j => !repo.isClosed(j) && (id === '-' ? !j.technicianId : j.technicianId === id)).length;
+    const tSel = $('#tech-filter', view);
+    tSel.innerHTML = `<option value="">All technicians</option><option value="-">Unassigned (${techCount('-')})</option>` +
+      [...techs].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => `<option value="${esc(id)}">${esc(name)} (${techCount(id)})</option>`).join('');
+    if (boardState.tech && boardState.tech !== '-' && !techs.has(boardState.tech)) boardState.tech = '';
+    tSel.value = boardState.tech;
+    const techOk = j => !boardState.tech || (boardState.tech === '-' ? !j.technicianId : j.technicianId === boardState.tech);
+    const match = j => filter.test(j) && (!boardState.status || j.status === boardState.status) && techOk(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
       || (qd.length >= 3 && repo.digits(j.customerPhone).includes(qd)));
     $$('#job-view button', view).forEach(b => b.classList.toggle('on', b.dataset.v === boardState.view));
     const finishedPicked = ['collected', 'closed'].includes(boardState.status);   // picking a finished status shows those jobs
@@ -167,6 +178,7 @@ export async function renderJobs(view) {
     boardState.view = b.dataset.v; localStorage.setItem('iassist-jobs-view', b.dataset.v); draw();
   });
   $('#status-filter', view).onchange = e => { boardState.status = e.target.value; draw(); };
+  $('#tech-filter', view).onchange = e => { boardState.tech = e.target.value; draw(); };
   search.oninput = () => { boardState.q = search.value; draw(); };
   toggle.onchange = () => { boardState.showCollected = toggle.checked; draw(); };
   draw();
