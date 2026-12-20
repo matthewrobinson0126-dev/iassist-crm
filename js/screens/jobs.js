@@ -1,14 +1,14 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261221000553';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261221000553';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261221000553';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261221000553';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261221000553';
-import { startWarrantyJob } from './bookin.js?v=20261221000553';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261221000553';
-import { openWhatsApp } from '../messages.js?v=20261221000553';
-import { go } from '../app.js?v=20261221000553';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261221000553';
+import * as repo from '../repo.js?v=20261221001202';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261221001202';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261221001202';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, shortFaults, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261221001202';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261221001202';
+import { startWarrantyJob } from './bookin.js?v=20261221001202';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261221001202';
+import { openWhatsApp } from '../messages.js?v=20261221001202';
+import { go } from '../app.js?v=20261221001202';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261221001202';
 
 const sc = id => `var(--s-${id})`;
 let boardState = { q: '', showCollected: false, filter: 'all', status: '', tech: '', range: '', from: '', to: '', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list',
@@ -280,10 +280,12 @@ function row(j, staff = []) {
   const flags = [j.urgent ? '<span class="tag hot">Urgent</span>' : '', j.jobType === 'warranty' ? '<span class="tag">Warranty</span>' : '',
     late ? '<span class="tag hot">Late</span>' : '',
     j.sentTo && !closed ? `<span class="out-tag stage-${repo.sentStage(j)}">${esc(j.sentTo.split(' – ')[0])}: ${esc(repo.sentStageLabel(j))}</span>` : ''].join('');
+  // Short issue code under the device, e.g. "N/P" or "SCRN+BATT" (same codes as the send-out labels).
+  const issue = shortFaults(j), full = [(j.faults || []).join(', '), j.faultNotes].filter(Boolean).join(' · ');
   return `<tr data-id="${j.id}" class="${j.urgent ? 'urgent' : ''}" tabindex="0">
     <td class="jn">${esc(j.jobNo)}</td>
     <td class="cust">${esc(j.customerName)}</td>
-    <td class="dev">${esc(j.model)}${flags ? `<div class="flags">${flags}</div>` : ''}</td>
+    <td class="dev">${esc(j.model)}${issue ? `<div class="issue" title="${esc(full)}">${esc(issue)}</div>` : ''}${flags ? `<div class="flags">${flags}</div>` : ''}</td>
     <td class="c-tech muted">${tech}</td>
     <td>${closed ? `<span class="pill sm" style="--sc:${sc(j.status)}">${esc(jobStatusLabel(j))}</span>`
       : `<span class="pill sm status-wrap" style="--sc:${sc(j.status)}">${esc(jobStatusLabel(j))}<span class="caret" aria-hidden="true">▾</span>

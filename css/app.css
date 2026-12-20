@@ -414,3 +414,5 @@ td.neg { color: var(--danger); }
 .stage-row .chip.on { background: #f5a524; color: #1b1b1b; font-weight: 700; border-color: #f5a524; }
 .out-tag.stage-progress { background: #4cc38a; }
 .out-tag.stage-done { background: #5aa9ff; }
+
+.job-table .issue { font-size: .78rem; font-weight: 700; letter-spacing: .03em; color: var(--muted, #9aa); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
