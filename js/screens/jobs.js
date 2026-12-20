@@ -1,17 +1,17 @@
 // Jobs board (by status), job detail, hand back.
-import * as repo from '../repo.js?v=20261220214437';
-import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220214437';
-import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220214437';
-import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220214437';
-import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220214437';
-import { startWarrantyJob } from './bookin.js?v=20261220214437';
-import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220214437';
-import { openWhatsApp } from '../messages.js?v=20261220214437';
-import { go } from '../app.js?v=20261220214437';
-import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220214437';
+import * as repo from '../repo.js?v=20261220234149';
+import { STATUSES, statusLabel, statusesFor, jobStatusLabel } from '../repo.js?v=20261220234149';
+import { $, $$, esc, money, fmtDate, fmtDateTime, ageText, toast, modal, confirmBox, signaturePad, compressImage } from '../ui.js?v=20261220234149';
+import { DEVICE_TYPES, deviceType, collectionLabel, PAY_METHODS, jobTypeLabel, contactPrefLabel, REPORT_CAUSES, REPORT_FINDING_GROUPS, DAMAGE_TYPES, damageTypeText, REPORT_TESTED, draftReport, modelPickerHtml, wireModelPicker, sendOutCode } from '../devices.js?v=20261220234149';
+import { printJobCard, printCompletion, qrSvg, printLabel, printReport } from '../print.js?v=20261220234149';
+import { startWarrantyJob } from './bookin.js?v=20261220234149';
+import { taskRow, bindTaskRows, taskModal } from './tasks.js?v=20261220234149';
+import { openWhatsApp } from '../messages.js?v=20261220234149';
+import { go } from '../app.js?v=20261220234149';
+import { quotePill, recentOnlineAnswers, markAnswersSeen } from './quotes.js?v=20261220234149';
 
 const sc = id => `var(--s-${id})`;
-let boardState = { q: '', showCollected: false, filter: 'all' };
+let boardState = { q: '', showCollected: false, filter: 'all', view: localStorage.getItem('iassist-jobs-view') === 'board' ? 'board' : 'list' };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const isLate = j => j.dueDate && j.dueDate < today() && !['ready', 'unfixed'].includes(j.status) && !repo.isClosed(j);
@@ -28,7 +28,9 @@ const FILTERS = [
 export async function renderJobs(view) {
   const jobs = await repo.listJobs();
   view.innerHTML = `
-    <div class="page-head"><h1>Jobs</h1><span class="spacer"></span>
+    <div class="page-head"><h1>Jobs</h1>
+      <div class="seg small" id="job-view" role="group" aria-label="Layout"><button data-v="list">List</button><button data-v="board">Board</button></div>
+      <span class="spacer"></span>
       <input type="search" id="job-search" placeholder="Search job no, name, phone, model, IMEI" style="max-width:420px" autocomplete="off">
       <label class="check"><input type="checkbox" id="show-collected"> Show finished jobs</label>
       <a class="btn small" href="#finished">All finished jobs →</a>
@@ -88,8 +90,25 @@ export async function renderJobs(view) {
     $$('[data-f]', view).forEach(b => b.onclick = () => { boardState.filter = b.dataset.f; draw(); });
     const match = j => filter.test(j) && (!q || [j.jobNo, j.customerName, j.model, j.serial, j.technicianName, j.sentTo].some(v => (v || '').toLowerCase().includes(q))
       || (qd.length >= 3 && repo.digits(j.customerPhone).includes(qd)));
+    $$('#job-view button', view).forEach(b => b.classList.toggle('on', b.dataset.v === boardState.view));
     const cols = STATUSES.filter(s => !['collected', 'closed'].includes(s.id) || boardState.showCollected);
-    $('#board', view).innerHTML = cols.map(s => {
+    const boardEl = $('#board', view);
+    if (boardState.view === 'list') {
+      // One compact row per job: urgent first, then newest booked in. Finished jobs (if shown) go last, latest 40.
+      const show = new Set(cols.map(s => s.id));
+      const open = jobs.filter(j => show.has(j.status) && !repo.isClosed(j) && match(j))
+        .sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+      const done = jobs.filter(j => show.has(j.status) && repo.isClosed(j) && match(j))
+        .sort((a, b) => (b.closedAt || b.collectedAt || '').localeCompare(a.closedAt || a.collectedAt || '')).slice(0, 40);
+      boardEl.className = 'job-table-wrap card';
+      boardEl.innerHTML = open.length + done.length ? `<table class="job-table">
+        <thead><tr><th>Job #</th><th>Customer</th><th>Device</th><th class="c-tech">Technician</th><th>Status</th><th class="c-date">Date</th></tr></thead>
+        <tbody>${[...open, ...done].map(row).join('')}</tbody></table>` : '<div class="col-empty" style="padding:18px">No jobs</div>';
+      $$('tr[data-id]', view).forEach(r => r.onclick = () => go('job-' + r.dataset.id));
+      return;
+    }
+    boardEl.className = 'board';
+    boardEl.innerHTML = cols.map(s => {
       let list = jobs.filter(j => j.status === s.id && match(j)).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
       if (['collected', 'closed'].includes(s.id)) list = list.sort((a, b) => (b.closedAt || b.collectedAt || '').localeCompare(a.closedAt || a.collectedAt || '')).slice(0, 40);
       return `<section class="col" aria-label="${esc(s.label)}">
@@ -99,6 +118,9 @@ export async function renderJobs(view) {
     }).join('');
     $$('.job-card', view).forEach(c => c.onclick = () => go('job-' + c.dataset.id));
   };
+  $$('#job-view button', view).forEach(b => b.onclick = () => {
+    boardState.view = b.dataset.v; localStorage.setItem('iassist-jobs-view', b.dataset.v); draw();
+  });
   search.oninput = () => { boardState.q = search.value; draw(); };
   toggle.onchange = () => { boardState.showCollected = toggle.checked; draw(); };
   draw();
@@ -106,6 +128,21 @@ export async function renderJobs(view) {
     $('#board', view).insertAdjacentHTML('beforebegin', `<div class="card empty" style="margin-bottom:16px">
       <h2>No jobs yet</h2><p>Tap <b>+ Book in</b> to book in the first device.${repo.auth.isOwner() ? ' To practise first, load demo jobs in Settings.' : ''}</p></div>`);
   }
+}
+
+function row(j) {
+  const closed = repo.isClosed(j), late = isLate(j);
+  const flags = [j.urgent ? '<span class="tag hot">Urgent</span>' : '', j.jobType === 'warranty' ? '<span class="tag">Warranty</span>' : '',
+    late ? '<span class="tag hot">Late</span>' : '',
+    j.sentTo && !closed ? `<span class="out-tag stage-${repo.sentStage(j)}">${esc(j.sentTo.split(' – ')[0])}: ${esc(repo.sentStageLabel(j))}</span>` : ''].join('');
+  return `<tr data-id="${j.id}" class="${j.urgent ? 'urgent' : ''}" tabindex="0">
+    <td class="jn">${esc(j.jobNo)}</td>
+    <td class="cust">${esc(j.customerName)}</td>
+    <td class="dev">${esc(j.model)}${flags ? `<div class="flags">${flags}</div>` : ''}</td>
+    <td class="c-tech muted">${j.technicianName ? esc(j.technicianName) : 'Unassigned'}</td>
+    <td><span class="pill sm" style="--sc:${sc(j.status)}">${esc(jobStatusLabel(j))}</span></td>
+    <td class="c-date muted">${fmtDate(closed ? (j.closedAt || j.collectedAt) : j.createdAt)}</td>
+  </tr>`;
 }
 
 function card(j) {
