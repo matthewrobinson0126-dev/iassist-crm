@@ -424,3 +424,5 @@ td.neg { color: var(--danger); }
 .sms-chip[hidden] { display:none; }
 .sms-chip.warn { color:#b7791f; border-color:#d69e2e; background:rgba(214,158,46,.12); }
 .sms-chip.low { color:#e53e3e; border-color:#e53e3e; background:rgba(229,62,62,.12); }
+
+.reopen-btn { border-color: #2563eb; color: #2563eb; font-weight: 700; white-space: nowrap; }

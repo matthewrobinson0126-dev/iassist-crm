@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261221004354';
-import { uid, now } from './ui.js?v=20261221004354';
+import { db, remote } from './db.js?v=20261221012606';
+import { uid, now } from './ui.js?v=20261221012606';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -582,6 +582,16 @@ export async function setStatus(job, status) {
     const insuranceQuiet = job.jobType === 'insurance' && (status === 'approval' || status === 'unfixed');
     if (!(status === 'approval' && job.jobType === 'warranty') && !insuranceQuiet) notify(next, status);
   }
+  return next;
+}
+
+// Finished job back on the Jobs list as "Booked in" (e.g. the customer came back with it). The history keeps
+// when it was collected or closed; the job's own dates stay as they were.
+export async function reopenJob(job) {
+  requireUser();
+  if (!isClosed(job)) return job;
+  const next = await saveJob(job, { status: 'booked', statusAt: now(), urgent: job.urgent || false });
+  await logEvent(job, 'status', `Reopened: ${jobStatusLabel(job, job.status)} → Booked in (put back on the Jobs list)`);
   return next;
 }
 
