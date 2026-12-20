@@ -14,7 +14,7 @@ const LAPTOP_FAULTS = ['Screen', 'Battery', 'Keyboard', 'Trackpad', 'Charging po
   'No power', 'Slow / Windows problems', 'Virus / malware', 'Fan / overheating', 'Storage / SSD upgrade', 'RAM upgrade', 'Wi-Fi', 'Data recovery'];
 const DESKTOP_FAULTS =['No power', 'Screen', 'Slow / software', 'Storage / upgrade', 'Fan / overheating',
   'Ports', 'Logic board', 'Wi-Fi / Bluetooth'];
-const CONSOLE_FAULTS = ['HDMI port', 'No power', 'Overheating', 'Disc drive', 'Storage / HDD', 'Controller drift',
+const CONSOLE_FAULTS = ['Service', 'HDMI port', 'No power', 'Overheating', 'Disc drive', 'Storage / HDD', 'Controller drift',
   'Blue light / no picture', 'Software', 'Fan noise'];
 const SWITCH_FAULTS = ['Screen', 'Charging port', 'Joy-Con drift', 'Battery', 'No power', 'Game card reader',
   'Dock / HDMI', 'Buttons', 'Software'];
@@ -192,7 +192,7 @@ export const FAULT_CODES = {
   'Slow / Windows problems': 'SW', 'Virus / malware': 'VIRUS', 'Storage / SSD upgrade': 'SSD', 'RAM upgrade': 'RAM', 'Wi-Fi': 'WIFI',
   'Data recovery': 'DATA', 'Storage / upgrade': 'SSD', 'Ports': 'PORTS', 'Wi-Fi / Bluetooth': 'WIFI', 'HDMI port': 'HDMI',
   'Overheating': 'HOT', 'Disc drive': 'DISC', 'Storage / HDD': 'HDD', 'Controller drift': 'DRIFT', 'Blue light / no picture': 'BLOD',
-  'Fan noise': 'FAN', 'Joy-Con drift': 'DRIFT', 'Game card reader': 'CARD', 'Dock / HDMI': 'HDMI',
+  'Fan noise': 'FAN', 'Service': 'SVC', 'Joy-Con drift': 'DRIFT', 'Game card reader': 'CARD', 'Dock / HDMI': 'HDMI',
   'Baseband': 'B/B', 'Rebooting': 'REBOOT', 'No sound': 'N/S', 'NAND': 'NAND', 'iTunes error': 'ITUNES',
 };
 const squash = s => String(s || '').replace(/[^A-Za-z0-9+]/g, '');
