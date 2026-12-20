@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261221000005';
-import { uid, now } from './ui.js?v=20261221000005';
+import { db, remote } from './db.js?v=20261221000553';
+import { uid, now } from './ui.js?v=20261221000553';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -365,7 +365,7 @@ export async function createJob(d, { demo = false } = {}) {
   const { isBusiness, ...ncFields } = nc;
   let customer = d.customer || await saveCustomer({ ...ncFields, type: isBusiness ? 'business' : 'individual', referral: d.referral || '', demo });
   // Returning customer picked a (new) way to be contacted.
-  if (d.customer && d.contactPref && d.customer.contactPref !== d.contactPref) customer = await saveCustomer({ ...d.customer, contactPref: d.contactPref });
+  if (d.customer && d.contactPref && (d.customer.contactPref || '') !== d.contactPref) customer = await saveCustomer({ ...d.customer, contactPref: d.contactPref });
   const t = now();
   const settings = await getSettings();
   let job = {

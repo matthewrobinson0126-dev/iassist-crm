@@ -127,7 +127,14 @@ export const HISTORY = ['Dropped', 'Liquid exposure', 'Died suddenly', 'Lightnin
   'Repaired elsewhere before'];
 // How the customer wants to be contacted.
 export const CONTACT_PREFS = [{ id: 'whatsapp', label: 'WhatsApp' }, { id: 'call', label: 'Phone call' }, { id: 'email', label: 'Email' }];
-export const contactPrefLabel = id => CONTACT_PREFS.find(p => p.id === id)?.label || '';
+// Stored as a comma list in this order, e.g. 'whatsapp,email'. A customer can pick more than one.
+export const contactPrefList = v => {
+  const set = new Set(String(v || '').split(',').map(s => s.trim()));
+  return CONTACT_PREFS.map(p => p.id).filter(id => set.has(id));
+};
+export const contactPrefValue = list => contactPrefList((list || []).join(',')).join(',');
+export const hasContactPref = (v, id) => contactPrefList(v).includes(id);
+export const contactPrefLabel = v => contactPrefList(v).map(id => CONTACT_PREFS.find(p => p.id === id).label).join(' + ');
 
 // Insurance / damage reports.
 export const REPORT_CAUSES = ['Dropped', 'Liquid damage', 'Lightning / power surge', 'Accident (sat on, bent, crushed)',

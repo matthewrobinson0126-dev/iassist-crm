@@ -1,10 +1,10 @@
 // Book a device in, step by step. The draft survives switching screens until it is booked or cleared.
-import * as repo from '../repo.js?v=20261221000005';
-import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261221000005';
-import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS } from '../devices.js?v=20261221000005';
-import { printJobCard, printLabel } from '../print.js?v=20261221000005';
-import { openWhatsApp } from '../messages.js?v=20261221000005';
-import { go } from '../app.js?v=20261221000005';
+import * as repo from '../repo.js?v=20261221000553';
+import { $, $$, esc, money, toast, signaturePad, compressImage, getPath, setPath, uid, confirmBox, modal } from '../ui.js?v=20261221000553';
+import { DEVICE_TYPES, deviceType, DAMAGE, ACCESSORIES, COLLECTION, collectionLabel, REFERRALS, JOB_TYPES, jobTypeLabel, HISTORY, CONTACT_PREFS, contactPrefList, contactPrefValue, hasContactPref } from '../devices.js?v=20261221000553';
+import { printJobCard, printLabel } from '../print.js?v=20261221000553';
+import { openWhatsApp } from '../messages.js?v=20261221000553';
+import { go } from '../app.js?v=20261221000553';
 
 const STEPS = ['Customer', 'Device', 'Fault', 'Condition', 'Quote', 'Sign'];
 let draft = null;
@@ -209,7 +209,7 @@ function drawCustomerMode(view) {
         <div class="seg" id="k-wa">${[['same', 'Same as my cell number'], ['other', 'A different number'], ['none', 'I don’t use WhatsApp']].map(([id, l]) => `<button type="button" data-wa="${id}">${l}</button>`).join('')}</div>
         <label class="field" id="k-wa-box" ${draft.waChoice === 'other' ? '' : 'hidden'}>WhatsApp number<input type="tel" id="k-wa-num" data-bind="waNumber" inputmode="tel" autocomplete="off" placeholder="e.g. 072 123 4567" style="max-width:320px"></label>
       </div>
-      <div class="card stack"><h2 style="margin:0">How should we contact you?</h2>
+      <div class="card stack"><h2 style="margin:0">How should we contact you? <span class="hint" style="font-weight:400">tap all that apply</span></h2>
         <p class="muted" style="margin:0">For your quote, updates and when your device is ready.</p>
         <div class="seg" id="k-cp">${CONTACT_PREFS.map(p => `<button type="button" data-cp="${p.id}">${esc(p.label)}</button>`).join('')}</div>
       </div>
@@ -251,11 +251,13 @@ function drawCustomerMode(view) {
   });
   $('#k-declined', view).addEventListener('change', e => { $('#k-declined-note', view).hidden = !e.target.checked; });
   if (!draft.contactPref && draft.customer?.contactPref) draft.contactPref = draft.customer.contactPref;
-  const paintCp = () => $$('[data-cp]', view).forEach(b => b.classList.toggle('on', draft.contactPref === b.dataset.cp));
-  $$('[data-cp]', view).forEach(b => b.onclick = () => { draft.contactPref = b.dataset.cp; paintCp(); });
+  const paintCp = () => $$('[data-cp]', view).forEach(b => { const on = hasContactPref(draft.contactPref, b.dataset.cp); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  // Customers can pick more than one: each button switches on and off.
+  const setCp = (id, on) => { const l = contactPrefList(draft.contactPref).filter(x => x !== id); if (on) l.push(id); draft.contactPref = contactPrefValue(l); paintCp(); };
+  $$('[data-cp]', view).forEach(b => b.onclick = () => setCp(b.dataset.cp, !hasContactPref(draft.contactPref, b.dataset.cp)));
   paintCp();
   $('#k-noemail', view)?.addEventListener('change', e => {
-    if (e.target.checked) { draft.contactPref = 'whatsapp'; paintCp(); }
+    if (e.target.checked) { setCp('email', false); setCp('whatsapp', true); }
   });
   // Returning customer: start from what we already know about their WhatsApp.
   if (c && draft.waFor !== c.id) {
@@ -270,7 +272,7 @@ function drawCustomerMode(view) {
     draft.waChoice = b.dataset.wa;
     $('#k-wa-box', view).hidden = b.dataset.wa !== 'other';
     if (b.dataset.wa === 'other') $('#k-wa-num', view).focus();
-    if (b.dataset.wa === 'none' && draft.contactPref === 'whatsapp') { draft.contactPref = ''; paintCp(); }
+    if (b.dataset.wa === 'none') setCp('whatsapp', false);
     paintWa();
   });
   paintWa();
@@ -295,11 +297,12 @@ function drawCustomerMode(view) {
     }
     if (!draft.waChoice) return err('Please tell us your WhatsApp number: same as your cell, a different number, or you don’t use WhatsApp.');
     if (draft.waChoice === 'other' && repo.digits(draft.waNumber).length < 9) return err('Please enter your WhatsApp number.');
-    if (!draft.contactPref) return err('Please choose how we should contact you.');
-    if (draft.contactPref === 'whatsapp' && draft.waChoice === 'none')
-      return err('You said you don’t use WhatsApp. Please choose a phone call or email.');
-    if (draft.contactPref === 'email' && (draft.customer ? !draft.customer.email : nc.noEmail))
-      return err('You chose email, but we don’t have an email address for you. Please choose WhatsApp or a phone call.');
+    draft.contactPref = contactPrefValue(contactPrefList(draft.contactPref));
+    if (!draft.contactPref) return err('Please choose how we should contact you. You can tap more than one.');
+    if (hasContactPref(draft.contactPref, 'whatsapp') && draft.waChoice === 'none')
+      return err('You said you don’t use WhatsApp. Please untick WhatsApp, or choose a phone call or email.');
+    if (hasContactPref(draft.contactPref, 'email') && (draft.customer ? !draft.customer.email : nc.noEmail))
+      return err('You chose email, but we don’t have an email address for you. Please untick email, or choose WhatsApp or a phone call.');
     if (!String(draft.passcode || '').trim() && !draft.passcodeNoLock && !draft.passcodeDeclined)
       return err('Please enter your device passcode, or tick one of the boxes below it.');
     if (!draft.accepted) return err('Please tick the box to accept the terms.');

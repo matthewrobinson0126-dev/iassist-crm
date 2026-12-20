@@ -1,9 +1,9 @@
 // Customer list + customer page (details and every device they've brought in).
-import * as repo from '../repo.js?v=20261221000005';
-import { statusLabel } from '../repo.js?v=20261221000005';
-import { $, $$, esc, fmtDate, toast } from '../ui.js?v=20261221000005';
-import { go } from '../app.js?v=20261221000005';
-import { CONTACT_PREFS } from '../devices.js?v=20261221000005';
+import * as repo from '../repo.js?v=20261221000553';
+import { statusLabel } from '../repo.js?v=20261221000553';
+import { $, $$, esc, fmtDate, toast } from '../ui.js?v=20261221000553';
+import { go } from '../app.js?v=20261221000553';
+import { CONTACT_PREFS, hasContactPref, contactPrefValue } from '../devices.js?v=20261221000553';
 
 let lastQ = '';
 
@@ -43,7 +43,7 @@ export async function renderCustomer(view, id) {
           <label class="check" style="align-self:end"><input type="checkbox" id="cf-nowa" ${c.noWhatsapp ? 'checked' : ''}> Doesn’t use WhatsApp</label>
           <label class="field">Email<input type="email" id="cf-email" value="${esc(c.email || '')}"></label>
           <label class="field">Area / suburb<input type="text" id="cf-area" value="${esc(c.area || '')}"></label>
-          <label class="field">Contact by<select id="cf-cp"><option value="">Not chosen</option>${CONTACT_PREFS.map(p => `<option value="${p.id}" ${c.contactPref === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+          <div class="field">Contact by <span class="hint">tick all that apply</span><div class="row" id="cf-cp" style="gap:14px;flex-wrap:wrap">${CONTACT_PREFS.map(p => `<label class="check"><input type="checkbox" value="${p.id}" ${hasContactPref(c.contactPref, p.id) ? 'checked' : ''}> ${esc(p.label)}</label>`).join('')}</div></div>
           <label class="check" style="align-self:end"><input type="checkbox" id="cf-noemail" ${c.noEmail ? 'checked' : ''}> Doesn’t use email</label>
           <label class="field">Customer type<select id="cf-type"><option value="individual">Individual</option><option value="business" ${c.type === 'business' ? 'selected' : ''}>Business</option></select></label>
         </div>
@@ -71,7 +71,7 @@ export async function renderCustomer(view, id) {
     const v = s => $(s, view).value;
     try {
       await repo.saveCustomer({ ...c, name: v('#cf-name'), phone: v('#cf-phone'), whatsapp: v('#cf-wa').trim(), noWhatsapp: $('#cf-nowa', view).checked, email: v('#cf-email'), area: v('#cf-area'), notes: v('#cf-notes'),
-        contactPref: v('#cf-cp') || null, noEmail: $('#cf-noemail', view).checked,
+        contactPref: contactPrefValue($$('#cf-cp input:checked', view).map(i => i.value)) || null, noEmail: $('#cf-noemail', view).checked,
         type: v('#cf-type'), companyName: v('#cf-company'), vatNumber: v('#cf-vat'), contactPerson: v('#cf-contact'), address: v('#cf-address') });
       toast('Customer saved');
       renderCustomer(view, id);
