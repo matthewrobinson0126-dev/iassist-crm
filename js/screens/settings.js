@@ -1,8 +1,8 @@
 // Owner-only settings: staff logins, shop details, terms, demo data, backup.
-import * as repo from '../repo.js?v=20261221002627';
-import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261221002627';
-import { go } from '../app.js?v=20261221002627';
-import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261221002627';
+import * as repo from '../repo.js?v=20261221003111';
+import { $, $$, esc, initials, toast, modal, confirmBox, fmtDate, fmtDateTime } from '../ui.js?v=20261221003111';
+import { go, paintSmsChip } from '../app.js?v=20261221003111';
+import { LABEL_SIZES, labelSize, printTestLabel } from '../print.js?v=20261221003111';
 
 // Supabase gives the QR as an SVG data URL that isn't always URL-encoded ('#' in it would break it).
 const qrSrc = q => { const m = String(q).match(/^data:image\/svg\+xml;(?:utf-?8,|charset=utf-?8,)(.*)$/is);
@@ -127,6 +127,9 @@ export async function renderSettings(view) {
         </div>
         <label class="check"><input type="checkbox" id="sh-email-on" ${s.emailEnabled === false ? '' : 'checked'}> Email customers automatically (booked, quotes, waiting for parts, ready to collect)</label>
         <label class="check"><input type="checkbox" id="sh-sms-on" ${s.smsEnabled === false ? '' : 'checked'}> SMS customers too (booked in, ready to collect, 60-day reminder, 90-day final notice). Works once SMSPortal is connected.</label>
+        ${repo.auth.cloud ? `<div class="row" style="gap:10px;flex-wrap:wrap"><span>SMS credits left: <b id="sh-sms-bal">checking…</b></span>
+          <button class="btn small" type="button" id="sh-sms-check">Check now</button>
+          <a href="https://cp.smsportal.com" target="_blank" rel="noopener" class="muted">Top up on SMSPortal ↗</a></div>` : ''}
         ${repo.auth.cloud ? `<div class="row"><input type="email" id="sh-test-to" placeholder="Send a test email to…" style="max-width:300px">
           <button class="btn" type="button" id="sh-test">Send test email</button></div>` : ''}
         <label class="field">Terms the customer signs<span class="hint">Shown at book-in and printed on the job card. Each job keeps the version that was signed.</span>
@@ -208,6 +211,15 @@ export async function renderSettings(view) {
     toast('Registered as a shop iPad');
     renderSettings(view);
   });
+  const smsBal = async force => {
+    const el = $('#sh-sms-bal', view); if (!el) return;
+    el.textContent = 'checking…';
+    const r = await repo.auth.smsBalance(force);
+    el.textContent = !r ? 'not available' : r.skipped ? r.skipped : r.error ? `couldn't check (${r.error})` : `${Math.floor(r.balance).toLocaleString('en-ZA')}${r.balance < 50 ? ' (very low: top up now)' : r.balance < 150 ? ' (getting low)' : ''}`;
+    if (force) paintSmsChip();
+  };
+  smsBal(false);
+  $('#sh-sms-check', view)?.addEventListener('click', () => smsBal(true));
   $('#sh-test', view)?.addEventListener('click', async () => {
     const r = await repo.sendTestEmail($('#sh-test-to', view).value.trim());
     toast(r.sent ? `Test email sent to ${r.to}` : r.skipped ? `Not sent: ${r.skipped}` : `Failed: ${r.error}`, r.sent ? '' : 'error');

@@ -416,3 +416,9 @@ td.neg { color: var(--danger); }
 .out-tag.stage-done { background: #5aa9ff; }
 
 .job-table .issue { font-size: .78rem; font-weight: 700; letter-spacing: .03em; color: var(--muted, #9aa); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+
+.sms-chip { display:inline-flex; align-items:center; gap:4px; padding:6px 10px; border-radius:999px; font-size:.8rem; font-weight:700;
+  border:1px solid var(--line, #2a3a3e); color:var(--muted); text-decoration:none; white-space:nowrap; margin-right:8px; }
+.sms-chip[hidden] { display:none; }
+.sms-chip.warn { color:#b7791f; border-color:#d69e2e; background:rgba(214,158,46,.12); }
+.sms-chip.low { color:#e53e3e; border-color:#e53e3e; background:rgba(229,62,62,.12); }

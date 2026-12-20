@@ -1,7 +1,7 @@
 // Printable job card (AirPrint from the iPad's share/print dialog).
-import * as repo from './repo.js?v=20261221002627';
-import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261221002627';
-import { deviceType, collectionLabel } from './devices.js?v=20261221002627';
+import * as repo from './repo.js?v=20261221003111';
+import { $, esc, money, fmtDate, fmtDateTime } from './ui.js?v=20261221003111';
+import { deviceType, collectionLabel } from './devices.js?v=20261221003111';
 
 // QR code as inline SVG (qrcode-generator library). Empty string if the library didn't load.
 export function qrSvg(text, cell = 3) {

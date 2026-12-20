@@ -1,6 +1,6 @@
 // Business rules: logins, roles, customers, jobs, audit trail.
-import { db, remote } from './db.js?v=20261221002627';
-import { uid, now } from './ui.js?v=20261221002627';
+import { db, remote } from './db.js?v=20261221003111';
+import { uid, now } from './ui.js?v=20261221003111';
 
 export const STATUSES = [
   { id: 'booked', label: 'Booked in' },
@@ -177,6 +177,16 @@ export const auth = {
   renameDevice: (id, name) => remote.renameDevice(id, name),
   revokeDevice: id => remote.revokeDevice(id),
   requestReset: email => remote.requestReset(email),
+  // SMSPortal credits left. Kept for 15 minutes so every screen change doesn't ask SMSPortal again.
+  async smsBalance(force = false) {
+    if (!remote) return null;
+    const KEY = 'iassist-sms-balance';
+    const old = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    if (!force && old && Date.now() - old.at < 15 * 60e3) return old.r;
+    const r = await remote.smsBalance().catch(ex => ({ error: ex.message }));
+    sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), r }));
+    return r;
+  },
   recoveryPending: () => !!remote?.recoveryPending(),
   async setNewPassword(password) {
     if (String(password).length < 10) throw new Error('Use at least 10 characters.');

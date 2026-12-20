@@ -1,24 +1,24 @@
 // App shell: sign-in gate, top bar, hash router, idle auto-lock.
-import * as repo from './repo.js?v=20261221002627';
-import { db } from './db.js?v=20261221002627';
-import { $, esc, initials, toast } from './ui.js?v=20261221002627';
-import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221002627';
-import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221002627';
-import { renderJobs, renderJob } from './screens/jobs.js?v=20261221002627';
-import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221002627';
-import { renderSettings } from './screens/settings.js?v=20261221002627';
-import { renderMoney } from './screens/money.js?v=20261221002627';
-import { renderTasks } from './screens/tasks.js?v=20261221002627';
-import { renderReports } from './screens/reports.js?v=20261221002627';
-import { renderStock } from './screens/stock.js?v=20261221002627';
-import { renderSell } from './screens/sell.js?v=20261221002627';
-import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221002627';
-import { renderCollect } from './screens/collect.js?v=20261221002627';
-import { renderOverdue } from './screens/overdue.js?v=20261221002627';
-import { renderInsurance } from './screens/insurance.js?v=20261221002627';
-import { renderFinished } from './screens/finished.js?v=20261221002627';
-import { openSearch } from './screens/search.js?v=20261221002627';
-import { reportError } from './errors.js?v=20261221002627';
+import * as repo from './repo.js?v=20261221003111';
+import { db } from './db.js?v=20261221003111';
+import { $, esc, initials, toast } from './ui.js?v=20261221003111';
+import { renderLock, renderSetPassword } from './screens/lock.js?v=20261221003111';
+import { renderBookIn, startInsuranceJob, startRepairJob, bookingInProgress } from './screens/bookin.js?v=20261221003111';
+import { renderJobs, renderJob } from './screens/jobs.js?v=20261221003111';
+import { renderCustomers, renderCustomer } from './screens/customers.js?v=20261221003111';
+import { renderSettings } from './screens/settings.js?v=20261221003111';
+import { renderMoney } from './screens/money.js?v=20261221003111';
+import { renderTasks } from './screens/tasks.js?v=20261221003111';
+import { renderReports } from './screens/reports.js?v=20261221003111';
+import { renderStock } from './screens/stock.js?v=20261221003111';
+import { renderSell } from './screens/sell.js?v=20261221003111';
+import { renderQuotes, renderQuote } from './screens/quotes.js?v=20261221003111';
+import { renderCollect } from './screens/collect.js?v=20261221003111';
+import { renderOverdue } from './screens/overdue.js?v=20261221003111';
+import { renderInsurance } from './screens/insurance.js?v=20261221003111';
+import { renderFinished } from './screens/finished.js?v=20261221003111';
+import { openSearch } from './screens/search.js?v=20261221003111';
+import { reportError } from './errors.js?v=20261221003111';
 
 const routes = {
   bookin: renderBookIn,
@@ -72,6 +72,7 @@ function shell() {
         ${repo.auth.isOwner() ? '<a href="#reports" data-nav="reports">Reports</a><a href="#settings" data-nav="settings">Settings</a>' : ''}
       </nav>
       <span class="spacer"></span>
+      <a class="sms-chip" id="sms-chip" ${repo.auth.isOwner() ? 'href="#settings"' : ''} hidden></a>
       <button class="btn small refresh-btn" id="refresh-btn" title="Reload the app if it freezes" aria-label="Refresh">↻ Refresh</button>
       <button class="user-chip" id="lock-btn" title="Switch user / lock">
         <span class="avatar">${esc(initials(u.name))}</span>
@@ -87,6 +88,7 @@ function shell() {
   $('#nav-search').onclick = e => { e.preventDefault(); openSearch(go); };
   // "+ Book in": always a normal repair book-in (switches back from insurance).
   $('[data-nav="bookin"]').onclick = e => { e.preventDefault(); startRepairJob(); };
+  paintSmsChip();
   // Reload the whole app (a fresh copy, never a stale saved one). You stay signed in.
   $('#refresh-btn').onclick = () => {
     if (location.hash.startsWith('#bookin') && bookingInProgress() && !confirm('Refresh now? Anything typed in this booking will be lost.')) return;
@@ -168,3 +170,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   await repo.auth.restore();
   route();
 })();
+
+// SMS credits left on SMSPortal, in the top bar. Amber under 150, red under 50.
+export async function paintSmsChip(force = false) {
+  const chip = document.getElementById('sms-chip');
+  if (!chip) return;
+  const r = await repo.auth.smsBalance(force);
+  if (!r || r.skipped || (r.error && !r.balance)) { chip.hidden = !(r && r.error); if (r?.error) { chip.className = 'sms-chip low'; chip.textContent = 'SMS: ?'; chip.title = 'Could not check SMS credits: ' + r.error; } return; }
+  const n = Math.floor(Number(r.balance) || 0);
+  chip.hidden = false;
+  chip.className = 'sms-chip' + (n < 50 ? ' low' : n < 150 ? ' warn' : '');
+  chip.textContent = `SMS ${n.toLocaleString('en-ZA')}`;
+  chip.title = `${n} SMS credits left on SMSPortal` + (n < 150 ? '. Top up soon.' : '');
+}
