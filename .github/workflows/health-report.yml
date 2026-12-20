@@ -1,0 +1,30 @@
+# Database health report: 08:00 SAST on the 1st of every month.
+# January, April, July and October: full report (space, growth, health, errors, sign-in alerts) plus a gzipped
+# backup of the data, emailed to the owner login and Settings → "Also send security alerts to".
+# Other months: a quiet check that only emails if something needs attention (70%+ full, filling within 6 months…).
+# Run it by hand from GitHub → Actions → "Database health report" → Run workflow (tick "force" for a full report now).
+# Needs the REMINDERS_KEY repository secret (same value as in Supabase).
+# Source of truth: My Drive/CRM/github/health-report.yml (publish.py copies it into the repo).
+name: Database health report
+on:
+  schedule:
+    - cron: "0 6 1 * *"   # 08:00 SAST on the 1st of each month
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Send the full report and backup now"
+        type: boolean
+        default: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the database and email the report
+        env:
+          KEY: ${{ secrets.REMINDERS_KEY }}
+          FORCE: ${{ inputs.force == true }}
+        run: |
+          out=$(curl -s -w "\n%{http_code}" -X POST -H "Content-Type: application/json" -H "x-reminders-key: $KEY" \
+            -d "{\"part\":\"health\",\"force\":$FORCE}" https://ffoehufktdvmwkzxyqng.supabase.co/functions/v1/reminders)
+          echo "$out"
+          [ "$(echo "$out" | tail -1)" = "200" ]
