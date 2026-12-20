@@ -1,9 +1,9 @@
 // Owner reports: takings, profit, turnaround, technicians (with commission), top repairs, where customers come from.
 // Every figure is worked out from the jobs and the payments ledger; demo data is left out.
-import * as repo from '../repo.js?v=20261220235108';
-import { STATUSES } from '../repo.js?v=20261220235108';
-import { $, $$, esc, money, fmtDate } from '../ui.js?v=20261220235108';
-import { deviceType } from '../devices.js?v=20261220235108';
+import * as repo from '../repo.js?v=20261220235546';
+import { STATUSES } from '../repo.js?v=20261220235546';
+import { $, $$, esc, money, fmtDate } from '../ui.js?v=20261220235546';
+import { deviceType } from '../devices.js?v=20261220235546';
 
 const RANGES = [
   { id: 'week', label: 'Last 7 days', days: 7 },
